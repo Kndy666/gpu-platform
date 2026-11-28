@@ -3,7 +3,6 @@
 import logging
 import threading
 from datetime import datetime, timezone
-from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 from uuid import uuid4
@@ -115,18 +114,11 @@ class NodeEngine:
         self.dataset_service().receive_file(payload["session_id"], payload["path"], payload["offset"], chunks)
 
     def usage(self):
-        total: dict[str, Decimal] = {}
-        used: dict[str, Decimal] = {}
-        pools = []
-        for name in ("runtime", "storage", "registry", "gpu"):
-            if name in self.slots:
-                usage = self.slots[name].resources()
-                pools.extend(usage.pools)
-                for key, value in usage.total.items():
-                    total[key] = total.get(key, 0) + value
-                for key, value in usage.used.items():
-                    used[key] = used.get(key, 0) + value
-        return ResourceUsage(total=total, used=used, pools=pools)
+        return ResourceUsage.combine(
+            self.slots[name].resources()
+            for name in ("runtime", "storage", "registry", "gpu")
+            if name in self.slots
+        )
 
     def capabilities(self):
         return CapabilityReport(

@@ -32,6 +32,10 @@ class NodePageQuery(NodeQuery, PageQuery):
     pass
 
 
+class StorageQuery(NodePageQuery):
+    system_page: Annotated[int, Field(ge=1, le=1000000)] = 1
+
+
 class TaskQuery(NodePageQuery):
     scope: Literal["own", "all"] = "own"
     mode: Literal["interactive", "batch"] | None = None
@@ -475,6 +479,23 @@ class NodeListResponseData(Input):
     next_page: Annotated[int, Field(ge=1)] | None = None
 
 
+class StorageDiskData(Input):
+    id: int | str
+    node_id: int
+    node_name: str
+    name: str
+    kind: Literal["system", "data"]
+    mount_path: Literal["/"] | None
+    capacity_gib: float
+    free_gib: float
+    used_gib: float
+    available_gib: float
+    reserved_gib: float
+    percent: float
+    healthy: bool
+    observed_at: datetime | None
+
+
 class NodeResources(DevicePresentation):
     display_resources: list[dict[str, Any]]
     accelerator_resource_keys: list[str] = Field(default_factory=list)
@@ -487,6 +508,7 @@ class NodeResources(DevicePresentation):
     model: str | None = None
     gpu_available: Annotated[float, Field(ge=0)] | None = None
     storage_tib: Annotated[float, Field(ge=0)] | None = None
+    system_disk: StorageDiskData | None = None
 
 
 class ResourcesResponse(Input):
@@ -630,6 +652,7 @@ class InternalSSH(Input):
 
 
 class InternalSSHPeer(Input):
+    id: str
     name: str
     command: str
     reachable: bool
@@ -869,6 +892,31 @@ class VolumeData(OpenData):
     username: str
     request_name: str | None
     busy: bool
+
+
+class SystemVolumeData(Input):
+    id: UUID
+    kind: Literal["system"]
+    user_id: int
+    username: str
+    node_id: int
+    node_name: str
+    pool_id: str
+    pool_name: str
+    request_id: UUID
+    request_name: str
+    size_gib: float
+    used_bytes: int | None
+    state: Literal["reserved", "running", "stopping"]
+    busy: Literal[True]
+    managed_by: Literal["task"]
+    can_delete: Literal[False]
+
+
+class StorageData(Input):
+    pools: list[StorageDiskData]
+    volumes: Page[VolumeData]
+    system_volumes: Page[SystemVolumeData]
 
 
 class ExtensionData(Input):

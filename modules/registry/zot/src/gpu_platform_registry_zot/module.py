@@ -130,7 +130,10 @@ class Module(Registry):
     def repo(self, owner, image_id=None, *, pool=None):
         suffix = hashlib.sha256(image_id.encode()).hexdigest() if image_id else "images"
         namespace = "user-" + hashlib.sha256(owner.encode()).hexdigest()[:32]
-        return f"pool-{pool}/{namespace}/{suffix}" if pool else f"{namespace}/{suffix}"
+        pools = self.placement.options.pools
+        if pool and pools and pool != pools[0].name:
+            return f"pool-{pool}/{namespace}/{suffix}"
+        return f"{namespace}/{suffix}"
 
     def image_repo(self, image):
         return image.metadata.get("repository", self.repo(image.owner))

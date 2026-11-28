@@ -12,24 +12,21 @@ from .accounts import atomic_write
 POOL_MOUNTS = Path("/var/lib/gpu-platform-image-pools")
 
 
-def existing_pool(options):
-    return next((pool for pool in options.pools if pool.name == options.existing_images_pool),
-                options.pools[0] if options.pools else None)
-
-
 def storage_config(options):
-    pool = existing_pool(options)
-    root = POOL_MOUNTS / pool.name / "existing" if pool else Path("/var/lib/registry/data")
-    return {
+    pools = options.pools
+    root = POOL_MOUNTS / pools[0].name if pools else Path("/var/lib/registry/data")
+    storage = {
         "rootDirectory": str(root), "gc": True,
         "dedupe": True,
-        **({"subPaths": {
-            "/pool-" + entry.name: {
-                "rootDirectory": str(POOL_MOUNTS / entry.name / "images"),
-                "dedupe": True, "gc": True,
-            } for entry in options.pools
-        }} if options.pools else {}),
     }
+    if len(pools) > 1:
+        storage["subPaths"] = {
+            "/pool-" + entry.name: {
+                "rootDirectory": str(POOL_MOUNTS / entry.name),
+                "dedupe": True, "gc": True,
+            } for entry in pools[1:]
+        }
+    return storage
 
 
 class ImagePlacement:
@@ -68,10 +65,9 @@ class ImagePlacement:
                     pending[pool] += placement["size"]
                     if placement["owner"] == owner:
                         user_usage[pool] += placement["size"]
-            old_pool = existing_pool(self.options)
             for record in self.records.glob("*.json"):
                 image = json.loads(record.read_text())
-                pool = image.get("metadata", {}).get("pool", old_pool.name if old_pool else None)
+                pool = image.get("metadata", {}).get("pool")
                 if image["owner"] == owner and pool in user_usage:
                     user_usage[pool] += image["size_bytes"]
 

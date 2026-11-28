@@ -31,6 +31,10 @@ export interface UserLimits {
   home_size_gib?: number | null;
   resources?: Record<string, number | string | null>;
   per_allocation?: Record<string, number | string | null>;
+  extensions?: {
+    resources?: Record<string, number | string | null>;
+    per_allocation?: Record<string, number | string | null>;
+  };
 }
 
 export interface UserProfile {
@@ -103,6 +107,7 @@ export interface NodeResourceCard {
   device_details_label: string;
   accelerator_resource_keys: string[];
   display_resources: DisplayResource[];
+  system_disk?: StoragePool | null;
   gpus: GpuDevice[];
 }
 
@@ -272,7 +277,7 @@ export interface TaskItem {
     state: string;
   } | null;
   connection?: SshConnection | null;
-  extensions?: { resources?: Record<string, unknown>; allocations?: Record<string, unknown> };
+  extensions?: { resources?: Record<string, number | string | null>; allocations?: Record<string, unknown> };
 }
 
 export interface SshConnection {
@@ -288,7 +293,7 @@ export interface TaskConnectionData {
   status: string;
   connection: SshConnection | null;
   internal_ssh?: { alias: string; command: string } | null;
-  internal_ssh_peers?: { name: string; command: string; reachable: boolean }[];
+  internal_ssh_peers?: { id: string; name: string; command: string; reachable: boolean }[];
   administrator_access?: { ready: boolean; sudo: boolean; keys: { id: number; name: string; fingerprint: string }[] } | null;
 }
 
@@ -454,12 +459,15 @@ export interface GroupItem {
 }
 
 export interface StoragePool {
-  id: number;
+  id: number | string;
   node_id: number;
   node_name: string;
   name: string;
+  kind?: "data" | "system";
+  mount_path?: string | null;
   capacity_gib: number;
   free_gib: number;
+  used_gib?: number;
   available_gib: number;
   reserved_gib: number;
   healthy: boolean;
@@ -487,6 +495,25 @@ export interface VolumeItem {
   deletion_error: string;
   created_at: string;
   busy: boolean;
+}
+
+export interface SystemVolumeItem {
+  id: string;
+  kind: "system";
+  user_id: number;
+  username: string;
+  node_id: number;
+  node_name: string;
+  pool_id: string;
+  pool_name: string;
+  request_id: string;
+  request_name: string;
+  size_gib: number;
+  used_bytes: number | null;
+  state: "reserved" | "running" | "stopping";
+  busy: boolean;
+  managed_by: "task";
+  can_delete: false;
 }
 
 export interface AuditEntry {
@@ -880,8 +907,12 @@ export const api = {
   listContainers(query: { node?: number | string; q?: string; mode?: string; status?: string; page?: number; page_size?: number }) {
     return apiRequest<PageResult<TaskItem>>("/admin/containers", { query });
   },
-  getStorage(query: { node?: number | string; page?: number; page_size?: number }) {
-    return apiRequest<{ pools: StoragePool[]; volumes: PageResult<VolumeItem> }>("/admin/storage", { query });
+  getStorage(query: { node?: number | string; page?: number; system_page?: number; page_size?: number }) {
+    return apiRequest<{
+      pools: StoragePool[];
+      volumes: PageResult<VolumeItem>;
+      system_volumes?: PageResult<SystemVolumeItem>;
+    }>("/admin/storage", { query });
   },
   deleteVolume(id: string) {
     return apiRequest<VolumeItem>(`/volumes/${id}`, { method: "DELETE", idempotencyKey: createIdempotencyKey() });

@@ -10,6 +10,7 @@ from gpu_platform_control.core.nodes.models import ComputeNode, StoragePool, Sys
 from gpu_platform_control.core.accounts.models import UserProfile, UserGroup
 from gpu_platform_control.core.quotas.accounting import allocation_constraints, quantity
 from gpu_platform_control.core.quotas.models import RegisteredResource, NodeResource, ResourceQuota, ResourceReservation
+from . import storage
 
 
 def problem(code, **parameters):
@@ -121,6 +122,17 @@ def register_capabilities(node_id, report: CapabilityReport):
             "available": float(max(Decimal(0), total - used)),
             "used_percent": round(float(used / total * 100), 1) if total else 0,
         }
+    if disk := report.resources.system_disk:
+        SystemObservation.objects.update_or_create(
+            node=node, name=storage.SYSTEM_DISK, defaults={"data": disk.model_dump(mode="json")}
+        )
+        row = storage.disk_data(node, disk, storage.reservations(node.pk).get(node.pk, {}))
+        read_resources[SYSTEM_STORAGE] = {
+            "total": row["capacity_gib"], "used": row["used_gib"],
+            "available": row["available_gib"], "used_percent": row["percent"],
+        }
+    else:
+        SystemObservation.objects.filter(node=node, name=storage.SYSTEM_DISK).delete()
     SystemObservation.objects.update_or_create(node=node, name="resources", defaults={"data": read_resources})
     devices = [
         {
@@ -253,7 +265,15 @@ def reserve_resources(owner, node, subject, quantities):
         )["total"] or Decimal(0)
         capacity = capacities[key]
         projected = max(capacity.used, node_reserved) + max(Decimal(0), amount - previous)
-        if projected > capacity.total:
+        fits = projected <= capacity.total
+        if key == SYSTEM_STORAGE and (observation := storage.system_observations(node.pk).get(node.pk)):
+            _, disk = observation
+            locked_reservations = storage.reservations(node.pk, exclude=subject).get(node.pk, {})
+            locked_reservations[subject] = amount
+            fits = storage.fresh(disk, node) and disk.healthy and (
+                storage.pending_gib(disk, locked_reservations) <= Decimal(disk.available_bytes) / storage.GIB
+            )
+        if not fits:
             problem("node_capacity_exceeded", resource=key)
         normalized[key] = amount
     for key, amount in normalized.items():

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from "vue";
+import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import {
   ArrowLeft,
+  ArrowUpRight,
   Square,
   Save,
   Play,
@@ -130,16 +131,19 @@ function selectTimeMode(mode: TimeMode) {
 }
 
 async function load(silent = false) {
+  const currentId = taskId.value;
   if (!silent) loading.value = true;
   try {
     const [taskRes, connRes] = await Promise.all([
-      api.getTask(taskId.value),
-      api.getTaskConnection(taskId.value).catch(() => null),
+      api.getTask(currentId),
+      api.getTaskConnection(currentId).catch(() => null),
     ]);
+    if (taskId.value !== currentId) return;
     task.value = taskRes;
     conn.value = connRes;
     syncInlineTimeDefaults();
   } catch (err) {
+    if (taskId.value !== currentId) return;
     if (!silent) {
       notices.pushToast({
         level: "error",
@@ -148,7 +152,7 @@ async function load(silent = false) {
       });
     }
   } finally {
-    if (!silent) loading.value = false;
+    if (!silent && taskId.value === currentId) loading.value = false;
   }
 }
 
@@ -247,6 +251,17 @@ function modeLabel(mode: TimeMode): string {
   if (mode === "shorten") return t("taskDetail.shortenTime");
   return t("taskDetail.adjustTime");
 }
+
+watch(taskId, (nextId, prevId) => {
+  if (!nextId || nextId === prevId) return;
+  task.value = null;
+  conn.value = null;
+  activeTimeMode.value = null;
+  timeEndsAt.value = "";
+  timeReason.value = "";
+  reviewNote.value = "";
+  void load(false);
+});
 
 onMounted(() => {
   void load(false);
@@ -414,16 +429,22 @@ const backRoute = computed(() =>
                 </div>
                 <pre class="code-block">{{ conn.internal_ssh.command }}</pre>
 
-                <div v-if="conn.internal_ssh_peers?.length" class="mt-3 space-y-1.5">
+                <div v-if="conn.internal_ssh_peers?.length" class="mt-3 space-y-2">
                   <p class="text-xs font-medium text-muted">{{ t("taskDetail.peerPeers") }}</p>
-                  <div
-                    v-for="peer in conn.internal_ssh_peers"
-                    :key="peer.name"
-                    class="flex items-center justify-between gap-2 rounded-lg border border-border-subtle bg-canvas/60 px-3 py-1.5 text-xs"
-                  >
-                    <span class="font-medium text-ink">{{ peer.name }}</span>
-                    <CopyButton v-if="peer.reachable" :text="peer.command" />
-                    <span v-else class="text-muted">{{ t("taskDetail.unavailable") }}</span>
+                  <div class="flex flex-wrap gap-2" data-testid="peer-ssh-links">
+                    <RouterLink
+                      v-for="peer in conn.internal_ssh_peers"
+                      :key="peer.id"
+                      :to="`/tasks/${peer.id}`"
+                      class="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas/60 px-3 py-1 text-xs font-medium text-ink no-underline transition-colors hover:border-accent/50 hover:bg-accent-soft hover:text-accent"
+                      :title="peer.reachable ? peer.command : t('taskDetail.unavailable')"
+                    >
+                      <span>{{ peer.name }}</span>
+                      <span v-if="!peer.reachable" class="text-[11px] font-normal text-muted">
+                        ({{ t("taskDetail.unavailable") }})
+                      </span>
+                      <ArrowUpRight class="size-3.5 shrink-0 text-muted" aria-hidden="true" />
+                    </RouterLink>
                   </div>
                 </div>
               </div>
@@ -474,6 +495,12 @@ const backRoute = computed(() =>
               <div class="flex justify-between gap-2">
                 <dt class="text-muted">{{ t("taskDetail.workPath") }}</dt>
                 <dd class="font-mono text-xs text-ink">/workspace ({{ compactNumber(task.workspace_gib) }} GiB)</dd>
+              </div>
+              <div v-if="task.extensions?.resources?.system_storage != null" class="flex justify-between gap-2">
+                <dt class="text-muted">{{ t("taskDetail.systemVolume") }}</dt>
+                <dd class="tabular-nums text-xs text-ink">
+                  {{ compactNumber(task.extensions.resources.system_storage) }} GiB
+                </dd>
               </div>
               <div v-if="task.volume?.retain_until" class="flex justify-between gap-2">
                 <dt class="text-muted">{{ t("taskDetail.workRetainUntil") }}</dt>

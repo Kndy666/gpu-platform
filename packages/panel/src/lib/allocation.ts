@@ -100,5 +100,5 @@ export function resolveAllocationResource(
     resource.limit == null ? null : Math.floor(toUnits(resource.limit)),
     Math.ceil(toUnits(resource.minimum ?? 1)),
   );
-  return resolved ? resolved.map((amount) => Math.round(amount * increment * 10000) / 10000) : null;
+  return resolved ? resolved.map((amount) => Number((amount * increment).toFixed(10))) : null;
 }

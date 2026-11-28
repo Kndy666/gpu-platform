@@ -15,7 +15,7 @@ const tone = computed(() => {
   if (["running", "succeeded", "online", "ready", "approved", "active", "healthy", "completed", "sent"].includes(s)) {
     return "ok";
   }
-  if (["submitted", "scheduled", "queued", "starting", "preparing", "pending", "working", "building", "saving", "maintenance", "sending", "deleting", "canceling", "stopping"].includes(s)) {
+  if (["submitted", "scheduled", "reserved", "queued", "starting", "preparing", "pending", "working", "building", "saving", "maintenance", "sending", "deleting", "canceling", "stopping"].includes(s)) {
     return "warn";
   }
   if (["failed", "rejected", "offline", "error", "invalidated", "revoked", "unhealthy"].includes(s)) {

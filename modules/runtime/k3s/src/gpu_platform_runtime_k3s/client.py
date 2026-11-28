@@ -48,6 +48,9 @@ class Client:
             "items", []
         )
 
+    def stats_summary(self, node):
+        return self.call("get", "--raw", f"/api/v1/nodes/{node}/proxy/stats/summary", "--request-timeout=5s")
+
     def ensure(self, obj):
         current = self.get(obj["kind"], obj["metadata"]["name"])
         if current:

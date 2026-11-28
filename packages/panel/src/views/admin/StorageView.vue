@@ -1,8 +1,15 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
+import { RouterLink } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { RefreshCw, Trash2, ChevronDown, ChevronUp, HardDrive } from "lucide-vue-next";
-import { api, type StoragePool, type VolumeItem, type ServerNode } from "@/api/endpoints";
+import {
+  api,
+  type StoragePool,
+  type VolumeItem,
+  type SystemVolumeItem,
+  type ServerNode,
+} from "@/api/endpoints";
 import { ApiError } from "@/api/client";
 import { formatBytes, formatDateTime, formatShortDateTime, compactNumber } from "@/lib/format";
 import { useAuthStore } from "@/stores/auth";
@@ -24,6 +31,10 @@ interface NodeVolumeState {
   page: number;
   count: number;
   nextPage: number | null;
+  systemItems: SystemVolumeItem[];
+  systemPage: number;
+  systemCount: number;
+  systemNextPage: number | null;
 }
 
 const { t } = useI18n();
@@ -39,6 +50,15 @@ const loading = ref(true);
 const nodeVolumes = ref<Record<number, NodeVolumeState>>({});
 const deleteTarget = ref<VolumeItem | null>(null);
 const deleting = ref(false);
+
+function isSystemDisk(pool: StoragePool): boolean {
+  return pool.kind === "system";
+}
+
+function diskUsedGib(pool: StoragePool): number {
+  if (pool.used_gib != null) return pool.used_gib;
+  return Math.max(0, pool.capacity_gib - pool.free_gib);
+}
 
 const groupedNodes = computed(() => {
   const poolMap = new Map<number, StoragePool[]>();
@@ -56,7 +76,6 @@ const groupedNodes = computed(() => {
     orderedNodes.push({ id: n.id, name: n.name, state: n.state, state_label: n.state_label });
     seen.add(n.id);
   }
-  // Include any node present in pools even if not in nodes list
   for (const [nodeId, list] of poolMap.entries()) {
     if (seen.has(nodeId)) continue;
     if (filterNode.value && String(nodeId) !== filterNode.value) continue;
@@ -64,12 +83,16 @@ const groupedNodes = computed(() => {
   }
 
   return orderedNodes.map((node) => {
-    const nodePools = poolMap.get(node.id) ?? [];
-    const totalAvailable = nodePools.reduce((sum, p) => sum + (Number(p.available_gib ?? p.free_gib) || 0), 0);
-    const totalCapacity = nodePools.reduce((sum, p) => sum + (Number(p.capacity_gib) || 0), 0);
+    const allPools = poolMap.get(node.id) ?? [];
+    const systemDisk = allPools.find(isSystemDisk) ?? null;
+    const dataPools = allPools.filter((p) => !isSystemDisk(p));
+    const totalAvailable = allPools.reduce((sum, p) => sum + (Number(p.available_gib ?? p.free_gib) || 0), 0);
+    const totalCapacity = allPools.reduce((sum, p) => sum + (Number(p.capacity_gib) || 0), 0);
     return {
       ...node,
-      pools: nodePools,
+      systemDisk,
+      dataPools,
+      hasDisks: Boolean(systemDisk || dataPools.length),
       totalAvailable,
       totalCapacity,
     };
@@ -88,10 +111,20 @@ function ensureNodeState(nodeId: number): NodeVolumeState {
         page: 1,
         count: 0,
         nextPage: null,
+        systemItems: [],
+        systemPage: 1,
+        systemCount: 0,
+        systemNextPage: null,
       },
     };
   }
   return nodeVolumes.value[nodeId];
+}
+
+function systemVolumeStatus(state: SystemVolumeItem["state"]): { status: string; label: string } {
+  if (state === "running") return { status: "running", label: t("status.running") };
+  if (state === "stopping") return { status: "stopping", label: t("status.stopping") };
+  return { status: "reserved", label: t("status.reserved") };
 }
 
 async function loadPools(silent = false) {
@@ -99,15 +132,21 @@ async function loadPools(silent = false) {
   try {
     const [nodesRes, storageRes] = await Promise.all([
       api.listNodes(1, 100).catch(() => null),
-      api.getStorage({ page: 1, page_size: 1 }),
+      api.getStorage({ page: 1, system_page: 1, page_size: 1 }),
     ]);
     if (nodesRes) nodes.value = nodesRes.items;
     pools.value = storageRes.pools;
-    // Refresh any already-expanded node volume drawers
-    const openIds = Object.entries(nodeVolumes.value)
-      .filter(([, st]) => st.open)
-      .map(([id]) => Number(id));
-    await Promise.all(openIds.map((id) => loadNodeVolumes(id, nodeVolumes.value[id]?.page ?? 1, silent)));
+    const nodeIds = Array.from(
+      new Set<number>([
+        ...nodes.value.map((n) => n.id),
+        ...pools.value.map((p) => p.node_id),
+      ]),
+    );
+    await Promise.all(
+      nodeIds.map((id) =>
+        loadNodeVolumes(id, nodeVolumes.value[id]?.page ?? 1, nodeVolumes.value[id]?.systemPage ?? 1, true),
+      ),
+    );
   } catch (err) {
     if (!silent) {
       notices.pushToast({ level: "error", title: err instanceof Error ? err.message : t("app.loadError"), seconds: 6 });
@@ -117,15 +156,25 @@ async function loadPools(silent = false) {
   }
 }
 
-async function loadNodeVolumes(nodeId: number, targetPage = 1, silent = false) {
+async function loadNodeVolumes(nodeId: number, targetPage = 1, targetSystemPage = 1, silent = false) {
   const st = ensureNodeState(nodeId);
   if (!silent) st.loading = true;
   try {
-    const res = await api.getStorage({ node: nodeId, page: targetPage, page_size: 15 });
+    const res = await api.getStorage({
+      node: nodeId,
+      page: targetPage,
+      system_page: targetSystemPage,
+      page_size: 15,
+    });
     st.items = res.volumes.items;
     st.page = res.volumes.page;
     st.count = res.volumes.count;
     st.nextPage = res.volumes.next_page;
+    const sys = res.system_volumes;
+    st.systemItems = sys?.items ?? [];
+    st.systemPage = sys?.page ?? 1;
+    st.systemCount = sys?.count ?? 0;
+    st.systemNextPage = sys?.next_page ?? null;
     st.loaded = true;
   } catch (err) {
     if (!silent) {
@@ -140,7 +189,7 @@ function toggleNodeVolumes(nodeId: number) {
   const st = ensureNodeState(nodeId);
   st.open = !st.open;
   if (st.open && !st.loaded) {
-    void loadNodeVolumes(nodeId, 1);
+    void loadNodeVolumes(nodeId, 1, 1);
   }
 }
 
@@ -154,7 +203,11 @@ async function confirmDelete() {
     deleteTarget.value = null;
     await loadPools();
     if (nodeVolumes.value[targetNodeId]?.open) {
-      await loadNodeVolumes(targetNodeId, nodeVolumes.value[targetNodeId].page);
+      await loadNodeVolumes(
+        targetNodeId,
+        nodeVolumes.value[targetNodeId].page,
+        nodeVolumes.value[targetNodeId].systemPage,
+      );
     }
   } catch (err) {
     notices.pushToast({ level: "error", title: err instanceof ApiError ? err.message : t("app.loadError"), seconds: 6 });
@@ -199,7 +252,7 @@ useAutoRefresh(() => loadPools(true), 20000);
             <h2 class="text-base font-semibold text-ink">{{ group.name }}</h2>
             <StatusBadge :status="group.state" :label="group.state_label || undefined" />
           </div>
-          <p v-if="group.pools.length" class="text-xs text-muted tabular-nums">
+          <p v-if="group.hasDisks" class="text-xs text-muted tabular-nums">
             {{
               t("admin.poolFree", {
                 free: `${compactNumber(group.totalAvailable)} GiB`,
@@ -209,31 +262,94 @@ useAutoRefresh(() => loadPools(true), 20000);
           </p>
         </div>
 
-        <!-- Node storage pools grid -->
-        <div v-if="group.pools.length" class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <!-- Node disks grid: system disk + data storage pools -->
+        <div v-if="group.hasDisks" class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           <article
-            v-for="pool in group.pools"
+            v-if="group.systemDisk"
+            :key="group.systemDisk.id"
+            class="space-y-2.5 rounded-xl border border-border-subtle bg-canvas/60 p-4"
+            data-testid="system-disk-card"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <strong class="text-sm font-semibold text-ink">
+                  {{ group.systemDisk.name || group.systemDisk.mount_path || "/" }}
+                </strong>
+                <span class="rounded bg-subtle px-1.5 py-0.5 text-[11px] text-muted">
+                  {{ t("admin.systemDiskLabel") }}
+                </span>
+              </div>
+              <StatusBadge
+                :status="group.systemDisk.healthy ? 'healthy' : 'error'"
+                :label="group.systemDisk.healthy ? t('admin.poolReady') : t('admin.poolPending')"
+              />
+            </div>
+            <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+              <p class="font-medium text-body">
+                {{
+                  t("admin.poolFree", {
+                    free: `${compactNumber(group.systemDisk.available_gib)} GiB`,
+                    total: `${compactNumber(group.systemDisk.capacity_gib)} GiB`,
+                  })
+                }}
+              </p>
+              <span class="text-muted">{{ compactNumber(group.systemDisk.percent, 1) }}%</span>
+            </div>
+            <MetricBar
+              :percent="group.systemDisk.percent"
+              :tone="group.systemDisk.percent > 85 ? 'warn' : 'accent'"
+            />
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted tabular-nums">
+              <span>
+                {{ t("admin.poolUsed", { value: `${compactNumber(diskUsedGib(group.systemDisk))} GiB` }) }} ·
+                {{ t("admin.poolReserved", { value: `${compactNumber(group.systemDisk.reserved_gib)} GiB` }) }}
+              </span>
+              <time>
+                {{
+                  group.systemDisk.observed_at
+                    ? formatShortDateTime(group.systemDisk.observed_at, locale.current, auth.timeZone)
+                    : t("admin.poolPendingSync")
+                }}
+              </time>
+            </div>
+          </article>
+
+          <article
+            v-for="pool in group.dataPools"
             :key="pool.id"
             class="space-y-2.5 rounded-xl border border-border-subtle bg-canvas/60 p-4"
           >
             <div class="flex items-center justify-between gap-2">
-              <strong class="text-sm font-semibold text-ink">{{ pool.name }}</strong>
+              <div class="flex items-center gap-2">
+                <strong class="text-sm font-semibold text-ink">{{ pool.name }}</strong>
+                <span class="rounded bg-subtle px-1.5 py-0.5 text-[11px] text-muted">
+                  {{ t("admin.dataDiskTag") }}
+                </span>
+              </div>
               <StatusBadge
                 :status="pool.healthy ? 'healthy' : 'error'"
                 :label="pool.healthy ? t('admin.poolReady') : t('admin.poolPending')"
               />
             </div>
-            <p class="text-xs font-medium text-body tabular-nums">
-              {{
-                t("admin.poolFree", {
-                  free: `${compactNumber(pool.available_gib ?? pool.free_gib)} GiB`,
-                  total: `${compactNumber(pool.capacity_gib)} GiB`,
-                })
-              }}
-            </p>
+            <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+              <p class="font-medium text-body">
+                {{
+                  t("admin.poolFree", {
+                    free: `${compactNumber(pool.available_gib ?? pool.free_gib)} GiB`,
+                    total: `${compactNumber(pool.capacity_gib)} GiB`,
+                  })
+                }}
+              </p>
+              <span class="text-muted">{{ compactNumber(pool.percent, 1) }}%</span>
+            </div>
             <MetricBar :percent="pool.percent" :tone="pool.percent > 85 ? 'warn' : 'accent'" />
-            <div class="flex items-center justify-between gap-2 text-[11px] text-muted tabular-nums">
-              <span>{{ t("admin.poolReserved", { value: `${compactNumber(pool.reserved_gib)} GiB` }) }}</span>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted tabular-nums">
+              <span>
+                <template v-if="pool.used_gib != null">
+                  {{ t("admin.poolUsed", { value: `${compactNumber(pool.used_gib)} GiB` }) }} ·
+                </template>
+                {{ t("admin.poolReserved", { value: `${compactNumber(pool.reserved_gib)} GiB` }) }}
+              </span>
               <time>
                 {{
                   pool.observed_at
@@ -261,8 +377,9 @@ useAutoRefresh(() => loadPools(true), 20000);
               <span
                 v-if="nodeVolumes[group.id]?.loaded"
                 class="rounded-full bg-subtle px-2 py-0.5 text-xs font-medium text-muted tabular-nums"
+                data-testid="node-volume-count"
               >
-                {{ nodeVolumes[group.id].count }}
+                {{ nodeVolumes[group.id].count + nodeVolumes[group.id].systemCount }}
               </span>
             </span>
             <ChevronUp v-if="nodeVolumes[group.id]?.open" class="size-4 text-muted" aria-hidden="true" />
@@ -274,25 +391,57 @@ useAutoRefresh(() => loadPools(true), 20000);
               {{ t("app.loading") }}
             </div>
 
-            <p v-else-if="!nodeVolumes[group.id]?.items.length" class="py-4 text-center text-xs text-muted">
+            <p
+              v-else-if="!nodeVolumes[group.id]?.items.length && !nodeVolumes[group.id]?.systemItems.length"
+              class="py-4 text-center text-xs text-muted"
+            >
               {{ t("admin.noVolumes") }}
             </p>
 
             <template v-else>
-              <div class="table-shell">
+              <div class="table-shell" data-testid="node-volumes-table">
                 <table class="data-table">
                   <thead>
                     <tr>
                       <th>{{ t("admin.owner") }}</th>
                       <th>{{ t("admin.volumesHeading") }}</th>
                       <th>{{ t("admin.size") }}</th>
-                      <th>{{ t("admin.poolDisk") }}</th>
+                      <th>{{ t("admin.diskColumn") }}</th>
                       <th>{{ t("taskDetail.workRetainUntil") }}</th>
                       <th>{{ t("tasks.status") }}</th>
                       <th class="text-end">{{ t("app.actions") }}</th>
                     </tr>
                   </thead>
                   <tbody>
+                    <tr v-for="sysVol in nodeVolumes[group.id].systemItems" :key="`sys-${sysVol.id}`" data-testid="system-volume-row">
+                      <td class="font-medium text-ink">{{ sysVol.username }}</td>
+                      <td class="text-xs">
+                        <span class="text-muted">{{ t("admin.volumeKindSystem") }} · </span>
+                        <RouterLink
+                          :to="`/tasks/${sysVol.request_id}`"
+                          class="font-medium text-ink no-underline hover:text-accent"
+                        >
+                          {{ sysVol.request_name || sysVol.request_id }}
+                        </RouterLink>
+                      </td>
+                      <td class="tabular-nums text-xs">
+                        {{ sysVol.used_bytes != null ? `${formatBytes(sysVol.used_bytes)} / ` : "" }}{{ compactNumber(sysVol.size_gib) }} GiB
+                      </td>
+                      <td class="text-xs text-muted">
+                        {{ sysVol.pool_name || group.systemDisk?.name || "/" }}
+                      </td>
+                      <td class="text-xs text-muted">—</td>
+                      <td>
+                        <StatusBadge
+                          :status="systemVolumeStatus(sysVol.state).status"
+                          :label="systemVolumeStatus(sysVol.state).label"
+                        />
+                      </td>
+                      <td class="text-end text-xs text-muted">
+                        {{ t("admin.managedByTask") }}
+                      </td>
+                    </tr>
+
                     <tr v-for="vol in nodeVolumes[group.id].items" :key="vol.id">
                       <td>
                         <p class="font-medium text-ink">{{ vol.username }}</p>
@@ -331,13 +480,30 @@ useAutoRefresh(() => loadPools(true), 20000);
                 </table>
               </div>
 
-              <PaginationBar
-                :page="nodeVolumes[group.id].page"
-                :page-size="15"
-                :count="nodeVolumes[group.id].count"
-                :next-page="nodeVolumes[group.id].nextPage"
-                @change="loadNodeVolumes(group.id, $event)"
-              />
+              <div data-testid="volumes-pagination">
+                <PaginationBar
+                  :page="nodeVolumes[group.id].page"
+                  :page-size="15"
+                  :count="nodeVolumes[group.id].count"
+                  :next-page="nodeVolumes[group.id].nextPage"
+                  @change="loadNodeVolumes(group.id, $event, nodeVolumes[group.id].systemPage)"
+                />
+              </div>
+
+              <div
+                v-if="nodeVolumes[group.id].systemCount > 15"
+                class="mt-3 border-t border-border-subtle pt-2"
+                data-testid="system-volumes-pagination"
+              >
+                <p class="text-xs text-muted">{{ t("admin.volumeKindSystem") }}</p>
+                <PaginationBar
+                  :page="nodeVolumes[group.id].systemPage"
+                  :page-size="15"
+                  :count="nodeVolumes[group.id].systemCount"
+                  :next-page="nodeVolumes[group.id].systemNextPage"
+                  @change="loadNodeVolumes(group.id, nodeVolumes[group.id].page, $event)"
+                />
+              </div>
             </template>
           </div>
         </div>

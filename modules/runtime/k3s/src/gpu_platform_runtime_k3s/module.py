@@ -1,9 +1,11 @@
 import hashlib
 import json
+import logging
 import re
 import subprocess
 from datetime import datetime, timezone
 from decimal import Decimal
+from time import monotonic
 from uuid import uuid4
 
 from gpu_platform_contracts.handoffs import Image, PortConnection, Snapshot
@@ -16,9 +18,15 @@ from gpu_platform_contracts.slots.runtime import Runtime
 from gpu_platform_contracts.texts import LocalizedText, Message
 
 from .client import Client
+from .image_cache import ImageCache, cache_key
 from .manifests import name_for, task_objects
 from .options import Options
 from .oci import sanitize_snapshot
+from .system_disk import DEFAULT_SYSTEM_STORAGE, GIB, SYSTEM_STORAGE, sample as system_disk_sample
+
+
+logger = logging.getLogger(__name__)
+IMAGE_CACHE_RETRY_SECONDS = 30
 
 
 def quantity(value):
@@ -122,6 +130,8 @@ class Module(Runtime):
         super().__init__(context)
         self.client = client or Client(context.options.get("namespace", "workloads"))
         self.run = run
+        self.image_cache = ImageCache(run)
+        self.image_cache_due = 0.0
         self.root = context.state_directory / "runtime"
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
 
@@ -149,31 +159,39 @@ class Module(Runtime):
                 raise ValueError("runtime.invalid_image_catalog")
         return images
 
-    def capacity(self):
+    def capacity(self, nodes):
         resources = {"cpu": ("cpu", 1), "memory": ("memory", 2**30),
-                     "system_storage": ("ephemeral-storage", 2**30)}
+                     SYSTEM_STORAGE: ("ephemeral-storage", GIB)}
         total = dict.fromkeys(resources, Decimal(0))
-        for node in self.client.list("nodes"):
+        for node in nodes:
             allocatable = node.get("status", {}).get("allocatable", {})
             for key, (resource, divisor) in resources.items():
                 total[key] += quantity(allocatable.get(resource, 0)) / divisor
         return total
 
     def assess(self, intent):
-        total = self.capacity()
+        nodes = self.client.list("nodes")
+        total = self.capacity(nodes)
         used = dict.fromkeys(total, Decimal(0))
+        requests = {}
         for path in self.root.glob("*.json"):
             record = json.loads(path.read_text())
             if not record.get("terminal") or record.get("stopping"):
+                task = record["task"]
+                resources = task["resources"]
                 for key in used:
-                    used[key] += Decimal(record["task"]["resources"].get(key, 0))
-        defaults = {"cpu": Decimal(1), "memory": Decimal(1), "system_storage": Decimal(5)}
+                    used[key] += Decimal(resources.get(key, 0))
+                requests[task["id"]] = Decimal(resources.get(SYSTEM_STORAGE, DEFAULT_SYSTEM_STORAGE))
+        disk = system_disk_sample(self.client, nodes, total[SYSTEM_STORAGE], requests)
+        remaining = {key: value - used[key] for key, value in total.items()}
+        remaining[SYSTEM_STORAGE] = Decimal(disk.available_bytes) / GIB if disk else Decimal(0)
+        defaults = {"cpu": Decimal(1), "memory": Decimal(1), SYSTEM_STORAGE: DEFAULT_SYSTEM_STORAGE}
         quantities = {key: intent.resources.get(key, default) for key, default in defaults.items()}
         if any(value < 1 or value != value.to_integral_value() for value in quantities.values()):
             return ResourceAssessment(
                 feasible=False, quantities=quantities, reason=Message(code="runtime.invalid_resource_request")
             )
-        feasible = all(value <= total.get(key, 0) - used.get(key, 0) for key, value in quantities.items())
+        feasible = all(value <= remaining[key] for key, value in quantities.items())
         return ResourceAssessment(
             feasible=feasible,
             quantities=quantities,
@@ -199,14 +217,16 @@ class Module(Runtime):
                 raise ValueError("runtime.task_conflict")
             return self.status(task.id)
         objects = task_objects(task, inputs, self.context.options, state_directory=self.context.state_directory)
-        self.save(
-            task.id,
-            {
-                "task": task.model_dump(mode="json"),
-                "objects": [(o["kind"], o["metadata"]["name"]) for o in objects],
-                "preparing": objects,
-            },
-        )
+        record = {
+            "task": task.model_dump(mode="json"),
+            "objects": [(o["kind"], o["metadata"]["name"]) for o in objects],
+            "preparing": objects,
+            "image_reference": inputs.image.reference if inputs.image else task.image,
+        }
+        if inputs.image and inputs.image.form == "oci-registry":
+            if image_cache := cache_key(inputs.image.reference, inputs.image.digest):
+                record["image_cache"] = image_cache
+        self.save(task.id, record)
         return self.status(task.id)
 
     def status(self, task_id):
@@ -353,14 +373,44 @@ class Module(Runtime):
             raise ValueError("runtime.task_cleanup_pending")
         record["acknowledged"] = True
         self.save(task_id, record)
+        if record.get("image_cache"):
+            self.clean_image_cache(force=True)
+
+    def clean_image_cache(self, *, force=False):
+        if not force and monotonic() < self.image_cache_due:
+            return
+        self.image_cache_due = monotonic() + IMAGE_CACHE_RETRY_SECONDS
+        records = [json.loads(path.read_text()) for path in self.root.glob("*.json")]
+        pending = [record for record in records if record.get("acknowledged") and record.get("image_cache")]
+        if not pending:
+            return
+        requests = {tuple(record["image_cache"]) for record in pending}
+        protected = {image.reference for image in self.images()}
+        for record in records:
+            if not record.get("acknowledged"):
+                protected.add(record.get("image_reference") or record["task"]["image"])
+                if record.get("image_cache"):
+                    protected.add(record["image_cache"][1])
+        try:
+            _, wait = self.image_cache.evict(requests, protected)
+        except (OSError, ValueError, KeyError, IndexError, subprocess.SubprocessError) as error:
+            logger.warning("Task image cache cleanup will be retried: %s", type(error).__name__)
+            return
+        for record in pending:
+            if tuple(record["image_cache"]) not in wait:
+                del record["image_cache"]
+                self.save(record["task"]["id"], record)
 
     def resources(self):
-        total = self.capacity()
-        used = {
-            key: sum(s.usage.get(key, 0) for s in self.list_tasks() if s.state in ACTIVE_STATES)
-            for key in total
-        }
-        return ResourceUsage(total=total, used=used)
+        nodes = self.client.list("nodes")
+        total = self.capacity(nodes)
+        tasks = [task for task in self.list_tasks() if task.state in ACTIVE_STATES]
+        used = {key: sum(task.usage.get(key, 0) for task in tasks) for key in total}
+        requests = {task.id: task.usage.get(SYSTEM_STORAGE, DEFAULT_SYSTEM_STORAGE) for task in tasks}
+        used[SYSTEM_STORAGE] = sum(requests.values())
+        disk = system_disk_sample(self.client, nodes, total[SYSTEM_STORAGE], requests)
+        total[SYSTEM_STORAGE] = used[SYSTEM_STORAGE] + (Decimal(disk.available_bytes) / GIB if disk else 0)
+        return ResourceUsage(total=total, used=used, system_disk=disk)
 
     def expire(self, now):
         ended = []
@@ -371,6 +421,7 @@ class Module(Runtime):
             task = TaskSpec.model_validate(record["task"])
             if not record.get("terminal") and task.expires_at and task.expires_at <= now:
                 ended.append(self.stop(task.id))
+        self.clean_image_cache()
         return ended
 
     def extend(self, task_id, expires_at):

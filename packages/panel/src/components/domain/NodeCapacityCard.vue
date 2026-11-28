@@ -13,16 +13,62 @@ const props = defineProps<{
 
 const { t } = useI18n();
 
+function toNum(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
 const hostResources = computed(() => {
   const accelKeys = new Set(props.node.accelerator_resource_keys || []);
-  return (props.node.display_resources || []).filter((res) => !accelKeys.has(res.key));
+  const systemDisk = props.node.system_disk ?? null;
+  const rows: DisplayResource[] = [];
+  let mergedSystemDisk = false;
+
+  for (const res of props.node.display_resources || []) {
+    if (accelKeys.has(res.key) || res.key === "system_storage") continue;
+    const resAvailable = toNum(res.available);
+    const resTotal = toNum(res.total);
+    const resUsed = res.used != null ? toNum(res.used) : Math.max(0, resTotal - resAvailable);
+    if (res.key === "storage" && systemDisk) {
+      const sysCap = toNum(systemDisk.capacity_gib);
+      const sysAvail = toNum(systemDisk.available_gib);
+      const sysFree = toNum(systemDisk.free_gib);
+      const sysUsed = systemDisk.used_gib != null ? toNum(systemDisk.used_gib) : Math.max(0, sysCap - sysFree);
+      rows.push({
+        ...res,
+        available: resAvailable + sysAvail,
+        total: resTotal + sysCap,
+        used: resUsed + sysUsed,
+      });
+      mergedSystemDisk = true;
+    } else {
+      rows.push({ ...res, available: resAvailable, total: resTotal, used: resUsed });
+    }
+  }
+
+  if (systemDisk && !mergedSystemDisk) {
+    const sysCap = toNum(systemDisk.capacity_gib);
+    const sysAvail = toNum(systemDisk.available_gib);
+    const sysFree = toNum(systemDisk.free_gib);
+    rows.push({
+      key: "storage",
+      label: t("overview.storage"),
+      unit: "GiB",
+      available: sysAvail,
+      total: sysCap,
+      used: systemDisk.used_gib != null ? toNum(systemDisk.used_gib) : Math.max(0, sysCap - sysFree),
+    });
+  }
+
+  return rows;
 });
 
 const readyGpuCount = computed(() => props.node.gpus.filter((g) => g.ready).length);
 
 function freePercent(res: DisplayResource): number {
-  if (!res.total) return 0;
-  return Math.max(0, Math.min(100, (res.available / res.total) * 100));
+  const total = toNum(res.total);
+  if (!total) return 0;
+  return Math.max(0, Math.min(100, (toNum(res.available) / total) * 100));
 }
 
 function memFreePercent(available: number, total: number): number {

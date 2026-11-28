@@ -8,7 +8,7 @@ from gpu_platform_contracts.texts import Message
 
 from .accounts import Accounts
 from .options import Options
-from .pools import POOL_MOUNTS, existing_pool
+from .pools import POOL_MOUNTS
 
 
 def registry_url(options):
@@ -45,12 +45,20 @@ def check_host(context):
 def validate_storage(root, options):
     validate_pool_devices(root, options)
     configured = {entry.name for entry in options.pools}
+    default_pool = options.pools[0].name if options.pools else None
     for directory in (root / "images", root / "placements"):
         for record in directory.glob("*.json"):
             data = json.loads(record.read_text())
-            assigned = data.get("pool") or data.get("metadata", {}).get("pool")
+            metadata = data.get("metadata", {})
+            assigned = data.get("pool") or metadata.get("pool")
             if assigned and assigned not in configured:
                 raise ValueError(f"Image pool {assigned} still contains assigned images")
+            repository = metadata.get("repository")
+            if assigned and repository:
+                prefix = repository.split("/", 1)[0]
+                expected = "" if assigned == default_pool else f"pool-{assigned}"
+                if (prefix if prefix.startswith("pool-") else "") != expected:
+                    raise ValueError(f"Cannot change the route for an image pool containing images: {assigned}")
     source = root / "data"
     if options.pools and source.is_dir() and any(source.iterdir()):
         raise ValueError(f"Registry data exists outside the configured image pools: {source}")
@@ -58,13 +66,11 @@ def validate_storage(root, options):
 
 def prepare_storage(root, options):
     validate_storage(root, options)
-    pool = existing_pool(options)
-    if not pool:
+    if not options.pools:
         (root / "data").mkdir(mode=0o700, exist_ok=True)
         return
     for entry in options.pools:
-        (entry.path / "images").mkdir(mode=0o700, parents=True, exist_ok=True)
-    (pool.path / "existing").mkdir(mode=0o700, parents=True, exist_ok=True)
+        entry.path.mkdir(mode=0o700, parents=True, exist_ok=True)
 
 
 def install(context):

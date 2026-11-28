@@ -252,9 +252,9 @@ def number(value, default, minimum=1, maximum=1000000):
     return result
 
 
-def page(request, query, serialize, prepare=None, extra=None, serialize_page=None):
+def page(request, query, serialize, prepare=None, extra=None, serialize_page=None, *, page_parameter="page"):
     size = number(request.GET.get("page_size"), 20, maximum=100)
-    index = number(request.GET.get("page"), 1)
+    index = number(request.GET.get(page_parameter), 1)
     paginator = Paginator(query, size)
     try:
         rows = paginator.page(index)
@@ -1310,6 +1310,7 @@ def group(request, pk):
 @endpoint("GET", staff=True)
 def storage(request):
     from gpu_platform_control.core.nodes.selection import selected_node
+    from .storage import system_disks, system_volume_rows
 
     node = selected_node(request.GET["node"]) if request.GET.get("node") else None
     pools = [
@@ -1330,6 +1331,9 @@ def storage(request):
                 ]
             },
             "node_name": pool.node.name,
+            "kind": "data",
+            "mount_path": None,
+            "used_gib": max(0, pool.capacity_gib - pool.free_gib),
         }
         for pool in pool_list()
         if node is None or pool.node_id == node.pk
@@ -1341,7 +1345,15 @@ def storage(request):
     )
     response = page(request, query, volume_data, prepare=annotate_volume_usage)
     payload = json.loads(response.content)["data"]
-    return success({"pools": pools, "volumes": payload})
+    node_id = node.pk if node else None
+    system_query, serialize = system_volume_rows(node_id)
+    system = page(request, system_query, serialize, page_parameter="system_page")
+    disks = system_disks(node_id)
+    return success({
+        "pools": [*disks.values(), *pools],
+        "volumes": payload,
+        "system_volumes": json.loads(system.content)["data"],
+    })
 
 
 @endpoint("GET", staff=True)

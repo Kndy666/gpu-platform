@@ -29,8 +29,14 @@ class Cluster:
         if not self.available:
             raise ConnectionError()
         if resource == "nodes":
-            return [{"status": {"allocatable": {"cpu": "8000m", "memory": "16Gi", "ephemeral-storage": "64Gi"}}}]
+            return [{"metadata": {"name": "local"}, "status": {"allocatable": {
+                "cpu": "8000m", "memory": "16Gi", "ephemeral-storage": "64Gi",
+            }}}]
         return [obj for (kind, _), obj in self.objects.items() if kind == "Pod"]
+
+    def stats_summary(self, node):
+        return {"node": {"fs": {"capacityBytes": 80 * 2**30, "availableBytes": 60 * 2**30,
+                                "usedBytes": 20 * 2**30, "time": datetime.now(timezone.utc).isoformat()}}}
 
     def ensure(self, obj):
         key = obj["kind"], obj["metadata"]["name"]

@@ -107,13 +107,19 @@ const notes = ref("");
 // Resource quantities & allocations
 const quantities = ref<Record<string, number | string>>({});
 const workVolumeGib = ref(20);
-const homeVolumeGib = ref(50);
 const allocationRows = ref<Record<string, Record<string, AllocationValue>[]>>({});
 
 const taskResources = computed(() =>
   (options.value?.resources ?? []).filter(
     (res) => res.accounting === "task" && res.requestable && !res.allocation_group,
   ),
+);
+
+const workResource = computed(
+  () =>
+    (options.value?.resources ?? []).find(
+      (res) => res.key === "work_storage" || res.volume_kind === "work",
+    ) ?? null,
 );
 
 const allocationGroups = computed(() => {
@@ -175,6 +181,72 @@ const hasAllocationError = computed(() =>
 
 function capacityFor(key: string) {
   return options.value?.capacity?.resources?.find((item) => item.key === key);
+}
+
+function quotaAvailableFor(def: ResourceOption): number | null {
+  const raw = capacityFor(def.key)?.quota_available ?? def.quota_available;
+  if (raw === null || raw === undefined) return null;
+  const num = Number(raw);
+  return Number.isFinite(num) ? num : null;
+}
+
+const workCapacity = computed(() =>
+  capacityFor(workResource.value?.key || "work_storage") ?? capacityFor("storage"),
+);
+
+const workQuotaAvailable = computed<number | null>(() => {
+  const raw =
+    workCapacity.value?.quota_available ??
+    workResource.value?.quota_available ??
+    workResource.value?.limit ??
+    auth.user?.effective_limits?.workspace_gib;
+  if (raw === null || raw === undefined) return null;
+  const num = Number(raw);
+  return Number.isFinite(num) ? num : null;
+});
+
+const workVolumeMax = computed<number | undefined>(() => {
+  const candidates: number[] = [];
+  if (workQuotaAvailable.value !== null && workQuotaAvailable.value >= 1) {
+    candidates.push(workQuotaAvailable.value);
+  }
+  const maxVal = workResource.value?.maximum;
+  if (maxVal !== null && maxVal !== undefined) {
+    const n = Number(maxVal);
+    if (Number.isFinite(n) && n >= 1) candidates.push(n);
+  }
+  return candidates.length ? Math.min(...candidates) : undefined;
+});
+
+function resourceMax(def: ResourceOption): number | undefined {
+  const minVal = Number(def.minimum ?? 1);
+  const candidates: number[] = [];
+  if (def.limit !== null && def.limit !== undefined) {
+    const n = Number(def.limit);
+    if (Number.isFinite(n)) candidates.push(n);
+  }
+  if (def.maximum !== null && def.maximum !== undefined) {
+    const n = Number(def.maximum);
+    if (Number.isFinite(n)) candidates.push(n);
+  }
+  const quotaAvail = quotaAvailableFor(def);
+  if (quotaAvail !== null && quotaAvail >= minVal) {
+    candidates.push(quotaAvail);
+  }
+  return candidates.length ? Math.min(...candidates) : undefined;
+}
+
+function allocMax(def: AllocationResourceDef): number | undefined {
+  const candidates: number[] = [];
+  if (def.per_allocation_limit !== null && def.per_allocation_limit !== undefined) {
+    const n = Number(def.per_allocation_limit);
+    if (Number.isFinite(n)) candidates.push(n);
+  }
+  if (def.maximum !== null && def.maximum !== undefined) {
+    const n = Number(def.maximum);
+    if (Number.isFinite(n)) candidates.push(n);
+  }
+  return candidates.length ? Math.min(...candidates) : undefined;
 }
 
 function setDeviceCount(group: string, count: number) {
@@ -248,14 +320,18 @@ async function loadOptions(nodeId?: number | string | null, preserveUserInputs =
       ? selectedSourceEnvId.value
       : initEnv;
 
-    if (!preserveUserInputs || !Object.keys(quantities.value).length) {
-      const nextQ: Record<string, number | string> = {};
-      for (const [k, v] of Object.entries(payload.defaults.resource_quantities ?? {})) {
-        if (v !== null && v !== undefined) nextQ[k] = Number(v);
+    const nextQ: Record<string, number | string> = {};
+    const defaultsQ = payload.defaults.resource_quantities ?? {};
+    for (const [k, v] of Object.entries(defaultsQ)) {
+      if (preserveUserInputs && quantities.value[k] !== undefined && quantities.value[k] !== "") {
+        nextQ[k] = quantities.value[k];
+      } else if (v !== null && v !== undefined) {
+        nextQ[k] = Number(v);
       }
-      quantities.value = nextQ;
+    }
+    quantities.value = nextQ;
+    if (!preserveUserInputs) {
       workVolumeGib.value = payload.defaults.volume_sizes?.work ?? 20;
-      homeVolumeGib.value = payload.defaults.volume_sizes?.home ?? auth.user?.home_quota_gib ?? 50;
     }
 
     const nextAllocs: Record<string, Record<string, AllocationValue>[]> = {};
@@ -312,10 +388,18 @@ async function handleSubmit() {
   errorMessage.value = "";
   submitting.value = true;
   try {
-    const allocationsPayload: Record<string, Record<string, number>[]> = {};
+    const allocationsPayload: Record<string, Record<string, number | "max">[]> = {};
     for (const [group, entry] of Object.entries(resolvedAllocations.value)) {
       if (entry.resolved.length) {
-        allocationsPayload[group] = entry.resolved;
+        const rawRows = allocationRows.value[group] ?? [];
+        allocationsPayload[group] = entry.resolved.map((resolvedRow, idx) => {
+          const out: Record<string, number | "max"> = {};
+          const rawRow = rawRows[idx] ?? {};
+          for (const [key, value] of Object.entries(resolvedRow)) {
+            out[key] = rawRow[key] === "max" ? "max" : value;
+          }
+          return out;
+        });
       }
     }
 
@@ -338,7 +422,6 @@ async function handleSubmit() {
         resources: resourcePayload,
         allocations: allocationsPayload,
         volume_sizes: {
-          home: Number(homeVolumeGib.value),
           work: Number(workVolumeGib.value),
         },
       },
@@ -549,12 +632,12 @@ async function handleSubmit() {
                       type="number"
                       :disabled="row[def.key] === 'max'"
                       :min="def.minimum ?? 1"
-                      :max="def.per_allocation_limit ?? def.maximum ?? undefined"
+                      :max="allocMax(def)"
                       :step="def.integral ? 1 : (def.step || 1)"
                       class="field-input tabular-nums"
                       :value="
                         row[def.key] === 'max'
-                          ? (resolvedAllocations[group]?.resolved?.[idx]?.[def.key] ?? '')
+                          ? compactNumber(resolvedAllocations[group]?.resolved?.[idx]?.[def.key], 2)
                           : row[def.key]
                       "
                       @input="updateAllocValue(group, idx, def.key, ($event.target as HTMLInputElement).value)"
@@ -572,28 +655,49 @@ async function handleSubmit() {
           <!-- Scalar compute resources (CPU, Memory, System storage) -->
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div v-for="def in taskResources" :key="def.key">
-              <label :for="`res-${def.key}`" class="mb-1 block text-sm font-medium text-ink">
-                {{ def.label_text }}
-                <span v-if="unitSuffix(def.unit, t('app.cores'))" class="text-xs font-normal text-muted">
-                  ({{ unitSuffix(def.unit, t("app.cores")) }})
-                </span>
-              </label>
+              <div class="mb-1 flex items-center gap-1.5">
+                <label :for="`res-${def.key}`" class="block text-sm font-medium text-ink">
+                  {{ def.label_text }}
+                  <span v-if="unitSuffix(def.unit, t('app.cores'))" class="text-xs font-normal text-muted">
+                    ({{ unitSuffix(def.unit, t("app.cores")) }})
+                  </span>
+                </label>
+                <HelpTip
+                  v-if="def.key === 'system_storage'"
+                  :text="t('request.systemVolumeHelp')"
+                  :label="def.label_text"
+                />
+              </div>
               <input
                 :id="`res-${def.key}`"
                 v-model.number="quantities[def.key]"
                 type="number"
                 required
                 :min="def.minimum ?? 1"
-                :max="def.limit ?? def.maximum ?? undefined"
+                :max="resourceMax(def)"
                 :step="def.integral ? 1 : (def.step || 'any')"
                 class="field-input tabular-nums"
               />
-              <p v-if="capacityFor(def.key)" class="mt-1 text-xs text-muted tabular-nums">
-                {{ formatQuantity(capacityFor(def.key)?.available, def.unit, t("app.cores")) }}
-                {{ t("overview.available") }}
-                <template v-if="capacityFor(def.key)?.quota_available != null">
-                  · {{ t("request.quotaRemaining", { value: formatQuantity(capacityFor(def.key)?.quota_available, def.unit, t("app.cores")) }) }}
+              <p
+                class="mt-1 text-xs tabular-nums"
+                :class="
+                  quotaAvailableFor(def) !== null && (quotaAvailableFor(def) ?? 0) < Number(def.minimum ?? 1)
+                    ? 'text-danger'
+                    : 'text-muted'
+                "
+              >
+                <template v-if="capacityFor(def.key)">
+                  {{ formatQuantity(capacityFor(def.key)?.available, def.unit, t("app.cores")) }}
+                  {{ t("overview.available") }} ·
                 </template>
+                {{
+                  t("request.quotaRemaining", {
+                    value:
+                      quotaAvailableFor(def) !== null
+                        ? formatQuantity(quotaAvailableFor(def), def.unit, t("app.cores"))
+                        : t("app.unlimited"),
+                  })
+                }}
               </p>
             </div>
 
@@ -610,34 +714,29 @@ async function handleSubmit() {
                 v-model.number="workVolumeGib"
                 type="number"
                 min="1"
+                :max="workVolumeMax"
                 step="1"
                 required
                 :disabled="!isEnv && sourceKind === 'environment'"
                 class="field-input tabular-nums"
               />
-            </div>
-
-            <!-- Home volume -->
-            <div>
-              <div class="mb-1 flex items-center gap-1.5">
-                <label for="req-home-vol" class="block text-sm font-medium text-ink">
-                  {{ t("request.homeVolume") }}
-                </label>
-                <HelpTip
-                  :text="t('request.homeVolumeHelp', { user: auth.user?.username || 'user' })"
-                  :label="t('request.homeVolume')"
-                />
-              </div>
-              <input
-                id="req-home-vol"
-                v-model.number="homeVolumeGib"
-                type="number"
-                :min="auth.user?.home_quota_gib ? Math.min(homeVolumeGib, auth.user.home_quota_gib) : 1"
-                :max="auth.user?.home_quota_gib || undefined"
-                step="1"
-                required
-                class="field-input tabular-nums"
-              />
+              <p
+                class="mt-1 text-xs tabular-nums"
+                :class="workQuotaAvailable !== null && workQuotaAvailable < 1 ? 'text-danger' : 'text-muted'"
+              >
+                <template v-if="workCapacity">
+                  {{ formatQuantity(workCapacity.available, "GiB", t("app.cores")) }}
+                  {{ t("overview.available") }} ·
+                </template>
+                {{
+                  t("request.quotaRemaining", {
+                    value:
+                      workQuotaAvailable !== null
+                        ? formatQuantity(workQuotaAvailable, "GiB", t("app.cores"))
+                        : t("app.unlimited"),
+                  })
+                }}
+              </p>
             </div>
           </div>
         </section>

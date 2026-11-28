@@ -113,6 +113,7 @@ control:
       resources:
         work_storage: 500
         image_storage: null
+        system_storage: 15
   sync:
     images: []
     datasets: []
@@ -125,7 +126,6 @@ hosts:
       registry:
         module: zot
         options:
-          existing_images_pool: disk1
           pools:
             - {name: disk1, path: /data1/platform/images}
             - {name: disk2, path: /data2/platform/images}

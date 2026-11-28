@@ -32,15 +32,12 @@ class Options(Contract):
     architecture: Literal["amd64", "arm64"] = "amd64"
     budget_gib: int = Field(default=300, gt=0)
     pools: list[ImagePool] = Field(default_factory=list)
-    existing_images_pool: str | None = None
 
     @model_validator(mode="after")
     def valid_pools(self):
         names = {pool.name for pool in self.pools}
         if len(names) != len(self.pools) or len({pool.path for pool in self.pools}) != len(self.pools):
             raise ValueError("Image pool names and directories must be unique")
-        if self.existing_images_pool is not None and self.existing_images_pool not in names:
-            raise ValueError("The existing image pool must match a configured pool")
         return self
 
     @field_validator("url")

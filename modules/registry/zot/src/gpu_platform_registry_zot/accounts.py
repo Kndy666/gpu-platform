@@ -96,7 +96,7 @@ class Accounts:
                 ]
             }
             repositories[prefix + "/**"] = writer
-            for pool in options.pools:
+            for pool in options.pools[1:]:
                 repositories[f"pool-{pool.name}/{prefix}/**"] = writer
             for identity in account.values():
                 lines.append(identity["username"] + ":" + identity["hash"])

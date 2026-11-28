@@ -147,7 +147,12 @@ def peers(request, gateway):
             target.node.state == "online" and request.node.state == "online"
             and cross_node(gateway, request.node) and cross_node(gateway, target.node)
         )
-        result.append({"name": target.purpose, "command": address["command"], "reachable": reachable})
+        result.append({
+            "id": str(target.pk),
+            "name": target.purpose,
+            "command": address["command"],
+            "reachable": reachable,
+        })
     return result
 
 

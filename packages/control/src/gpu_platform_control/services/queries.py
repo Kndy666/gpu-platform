@@ -14,6 +14,7 @@ from gpu_platform_control.core.accounts.models import UserGroup
 from gpu_platform_control.core.services import ACTIVE, pool_available
 from .projections import gpu_device
 from gpu_platform_control.core.nodes.capabilities import accelerator_texts, accelerator_module
+from .storage import system_disks
 
 
 def resource_overview(node=None):
@@ -101,6 +102,7 @@ def node_resource_groups(overview, node=None):
     cutoff = timezone.now() - timedelta(minutes=2)
     observations = {row.node_id: row for row in SystemObservation.objects.filter(name="resources")}
     storage: dict = {}
+    disks = system_disks(node.pk if node else None)
     for pool in StoragePool.objects.filter(healthy=True, observed_at__gte=cutoff).select_related("node"):
         storage[pool.node_id] = storage.get(pool.node_id, 0) + pool_available(pool)
     groups = []
@@ -145,7 +147,8 @@ def node_resource_groups(overview, node=None):
                 "name": node.name, **accelerator_texts(node),
                 "accelerator_resource_keys": accelerator_keys,
                 "display_resources": [row for row in node_resources(node.pk) if row["key"] not in accelerator_keys
-                                      and not row["volume_kind"] and not row["allocation_group"] and row["accounting"] != "image"],
+                                      and row["key"] != "system_storage" and not row["volume_kind"]
+                                      and not row["allocation_group"] and row["accounting"] != "image"],
                 "state": state,
                 "state_label": {
                     "maintenance": tr("Maintenance"),
@@ -158,6 +161,7 @@ def node_resource_groups(overview, node=None):
                 "model": " / ".join(models),
                 "gpu_available": sum((gpu["available_compute_percent"] for gpu in devices)) / 100,
                 "storage_tib": round(storage.get(node.pk, 0) / 1024, 1) if fresh else None,
+                "system_disk": disks.get(node.pk),
             }
         )
     return groups
@@ -174,6 +178,7 @@ def request_capacity(user, overview=None, node=None):
     overview = overview if overview is not None else resource_overview(node)
     policy = effective_policy(user)
     definitions = {row.resource_id: row.resource for row in NodeResource.objects.filter(node=node).select_related("resource")}
+    disk = system_disks(node.pk).get(node.pk)
     resources = [row for row in node_resources(node.pk)
                  if row["accounting"] != "volume" or row["volume_kind"] or definitions[row["key"]].requestable]
     for row in resources:
@@ -181,6 +186,8 @@ def request_capacity(user, overview=None, node=None):
         limit = None if policy.unlimited and definition.accounting == "task" else policy.resources.get(row["key"], None if policy.unlimited else 0)
         if definition.key == "system_storage":
             limit = resource_limit(policy, definition.key, rules={})
+            if disk:
+                row.update(total=disk["capacity_gib"], used=disk["used_gib"], available=disk["available_gib"])
         used = 0
         if limit is not None and definition.accounting != "volume":
             used = persistent_usage(user, node, definition)

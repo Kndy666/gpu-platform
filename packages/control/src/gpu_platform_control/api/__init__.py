@@ -160,6 +160,7 @@ DATA_RESPONSES = {
     "builds": Envelope[Page[BuildData]],
     "volume": Envelope[VolumeData],
     "volumes": Envelope[Page[VolumeData]],
+    "storage": Envelope[schemas.StorageData],
     "jobs": Envelope[Page[SyncData]],
 }
 
@@ -214,9 +215,10 @@ QUERIES = {
     "members": schemas.SearchQuery,
     "approval_queue": schemas.ApprovalQuery,
     "audits": schemas.AuditQuery,
+    "storage": schemas.StorageQuery,
     **{
         name: schemas.NodePageQuery
-        for name in ("snapshots", "builds", "volumes", "storage", "managed_images")
+        for name in ("snapshots", "builds", "volumes", "managed_images")
     },
     **{name: schemas.PageQuery for name in ("nodes", "groups", "jobs")},
 }

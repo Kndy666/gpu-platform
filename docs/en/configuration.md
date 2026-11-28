@@ -33,9 +33,9 @@ Forward `Host`, `X-Forwarded-For`, and `X-Forwarded-Proto: https` from the exter
 ## Storage pools and image pools
 
 - **Storage pools**: set `defaults.slots.storage.options.pools` (or per-host overrides) to mounted data disk paths for user home and work volumes. Mirror those paths under `slots.metrics.options.pools` to monitor disk usage on **Live load**.
-- **Image pools**: set `hosts.<node>.slots.registry.options.pools` to local pool names and absolute data-disk directories on separate mounted filesystems.
-  - The default Zot route uses the `existing` directory on `existing_images_pool` (the first pool by default). Prepare existing registry data in that directory during a maintenance window with the registry stopped, preserving directory layout, ownership, and hard links.
-  - New images select the pool with enough free space and the lowest share of that filesystem occupied by the user's images. Keep existing pool names and mounts intact for assigned images.
+- **Image pools**: set `hosts.<node>.slots.registry.options.pools` to local pool names and absolute data-disk directories on separate mounted filesystems (for example `/data3/platform/images`). Zot binds each configured pool directory directly without an extra `images/` subdirectory.
+  - The first entry in `pools` is the default image pool, serving the Zot root route directly from its configured directory. Both existing images and newly pushed images assigned to the first pool are stored together there and keep their original pull references.
+  - Each remaining pool stores image data directly in its configured directory and is served through the `/pool-<name>` route. New images select the pool with enough free space and the lowest share of that filesystem occupied by the user's images. Keep existing pool names and mounts intact for assigned images.
 
 ## Registry networking and default environment recipe
 
@@ -45,7 +45,7 @@ Forward `Host`, `X-Forwarded-For`, and `X-Forwarded-Proto: https` from the exter
 ## Cache budgets and cleanup
 
 - **BuildKit cache**: targets 12 GiB and retains unused entries for 4 hours by default. Override per host with `slots.build.options.cache_budget_gib` and `cache_max_age_hours`. Pruning runs after builds finish and every 15 minutes while idle.
-- **K3s image cache**: reclaims unused images after 4 hours (`slots.runtime.options.image_cache_max_age_hours`). Kubelet starts space-based collection at 85% disk usage, targeting 80%.
+- **K3s image cache**: once a node confirms task cleanup, K3s removes that task's registry-pulled image from the local containerd cache using its recorded reference and immutable digest. Images referenced by preparing or running tasks, Pods, or containers, along with local platform and pinned images, remain cached. Deferred removals retry roughly every 30 seconds without waiting for the 4-hour or 85% thresholds. Pruning applies solely to the local K3s cache; Zot registry images and pull addresses remain intact and re-pull on demand. Kubelet continues managing other unused images with the 4-hour idle limit (`slots.runtime.options.image_cache_max_age_hours`) and 85%/80% disk usage thresholds.
 - **Host Docker build cache**: an installer-managed timer runs every 15 minutes, reclaiming unused Docker build cache older than 4 hours with a 4 GiB cap.
 - **Temporary archives**: build and import staging files are removed once the result is stored or fails permanently. Orphaned staging files become eligible for cleanup after 4 hours.
 

@@ -1,7 +1,8 @@
+from collections.abc import Iterable
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import Field, model_validator
+from pydantic import AwareDatetime, Field, NonNegativeInt, model_validator
 
 from .base import Contract
 from .texts import LocalizedText
@@ -59,10 +60,42 @@ class StoragePoolUsage(Contract):
     metadata: dict[str, str] = Field(default_factory=dict)
 
 
+class SystemDiskUsage(Contract):
+    name: str = Field(default="/", min_length=1)
+    capacity_bytes: NonNegativeInt
+    free_bytes: NonNegativeInt
+    used_bytes: NonNegativeInt
+    available_bytes: NonNegativeInt
+    healthy: bool
+    observed_at: AwareDatetime
+    task_requests_gib: dict[str, Quantity] = Field(default_factory=dict)
+    task_used_bytes: dict[str, NonNegativeInt] = Field(default_factory=dict)
+
+
 class ResourceUsage(Contract):
     total: dict[str, Quantity] = Field(default_factory=dict)
     used: dict[str, Quantity] = Field(default_factory=dict)
     pools: list[StoragePoolUsage] = Field(default_factory=list)
+    system_disk: SystemDiskUsage | None = None
+
+    @classmethod
+    def combine(cls, reports: Iterable["ResourceUsage"]) -> "ResourceUsage":
+        """Sum resource quantities, collect pools, and accept one system disk report."""
+        total: dict[str, Decimal] = {}
+        used: dict[str, Decimal] = {}
+        pools: list[StoragePoolUsage] = []
+        system_disk = None
+        for report in reports:
+            for key, value in report.total.items():
+                total[key] = total.get(key, Decimal(0)) + value
+            for key, value in report.used.items():
+                used[key] = used.get(key, Decimal(0)) + value
+            pools.extend(report.pools)
+            if report.system_disk is not None:
+                if system_disk is not None:
+                    raise ValueError("Only one module can report system disk usage")
+                system_disk = report.system_disk
+        return cls(total=total, used=used, pools=pools, system_disk=system_disk)
 
 
 class GPUDevice(Contract):

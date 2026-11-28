@@ -2951,6 +2951,8 @@ export interface components {
         };
         /** InternalSSHPeer */
         InternalSSHPeer: {
+            /** Id */
+            id: string;
             /** Name */
             name: string;
             /** Command */

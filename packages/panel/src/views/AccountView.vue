@@ -480,6 +480,12 @@ onMounted(() => {
                 <dt class="text-muted">{{ t("admin.homeQuota") }}</dt>
                 <dd class="font-medium text-ink tabular-nums">{{ compactNumber(auth.user.home_quota_gib) }} GiB</dd>
               </div>
+              <div v-if="auth.user.effective_limits.extensions?.resources?.system_storage != null" class="flex justify-between gap-2">
+                <dt class="text-muted">{{ t("admin.systemStorageQuota") }}</dt>
+                <dd class="font-medium text-ink tabular-nums">
+                  {{ compactNumber(auth.user.effective_limits.extensions.resources.system_storage) }} GiB
+                </dd>
+              </div>
               <div class="flex justify-between gap-2">
                 <dt class="text-muted">{{ t("admin.concurrentTasks") }}</dt>
                 <dd class="font-medium text-ink tabular-nums">

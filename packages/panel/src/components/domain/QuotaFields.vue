@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import SwitchToggle from "@/components/ui/SwitchToggle.vue";
 import { cleanDecimal, unitSuffix } from "@/lib/format";
@@ -7,8 +8,10 @@ export interface QuotaResourceDef {
   key: string;
   label_text: string;
   unit: string;
+  accounting?: string;
   allocation_group?: string | null;
   integral?: boolean;
+  minimum?: number | string | null;
   step?: number | string | null;
 }
 
@@ -34,6 +37,24 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+
+function appliesWhenUnlimited(res: QuotaResourceDef): boolean {
+  return res.key === "system_storage" || res.accounting === "volume" || res.accounting === "image";
+}
+
+function isRequiredResource(res: QuotaResourceDef): boolean {
+  return res.key === "system_storage" || res.accounting === "volume";
+}
+
+function isIntegralResource(res: QuotaResourceDef): boolean {
+  return Boolean(res.integral) || res.key === "system_storage";
+}
+
+const visibleResources = computed(() =>
+  props.modelValue.unlimited
+    ? props.resources.filter(appliesWhenUnlimited)
+    : props.resources,
+);
 
 function update<K extends keyof QuotaModel>(key: K, value: QuotaModel[K]) {
   emit("update:modelValue", { ...props.modelValue, [key]: value });
@@ -154,8 +175,8 @@ function updatePerAlloc(key: string, value: string) {
       </template>
     </div>
 
-    <div v-if="!modelValue.unlimited && resources.length" class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-      <template v-for="res in resources" :key="res.key">
+    <div v-if="visibleResources.length" class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+      <template v-for="res in visibleResources" :key="res.key">
         <div>
           <label :for="`${idPrefix || 'quota'}-res-${res.key}`" class="mb-1 block text-xs font-medium text-body">
             {{ res.label_text }}
@@ -167,14 +188,16 @@ function updatePerAlloc(key: string, value: string) {
             :id="`${idPrefix || 'quota'}-res-${res.key}`"
             type="number"
             min="0"
-            :step="res.integral ? 1 : (res.step || 'any')"
+            :required="isRequiredResource(res)"
+            :placeholder="isRequiredResource(res) ? undefined : t('app.unlimited')"
+            :step="isIntegralResource(res) ? 1 : (res.step || 'any')"
             class="field-input tabular-nums"
             :value="cleanDecimal(modelValue.resource_limits[res.key])"
             @input="updateResource(res.key, ($event.target as HTMLInputElement).value)"
           />
         </div>
 
-        <div v-if="res.allocation_group">
+        <div v-if="!modelValue.unlimited && res.allocation_group">
           <label :for="`${idPrefix || 'quota'}-alloc-${res.key}`" class="mb-1 block text-xs font-medium text-body">
             {{ res.label_text }}
             <span class="text-muted">
@@ -185,7 +208,7 @@ function updatePerAlloc(key: string, value: string) {
             :id="`${idPrefix || 'quota'}-alloc-${res.key}`"
             type="number"
             min="0"
-            :step="res.integral ? 1 : (res.step || 'any')"
+            :step="isIntegralResource(res) ? 1 : (res.step || 'any')"
             class="field-input tabular-nums"
             :value="cleanDecimal(modelValue.per_allocation_limits[res.key])"
             @input="updatePerAlloc(res.key, ($event.target as HTMLInputElement).value)"
