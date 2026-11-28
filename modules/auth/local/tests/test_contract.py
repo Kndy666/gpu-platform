@@ -1,9 +1,9 @@
 import pytest
 from django.contrib.auth import get_user_model
 
-from gpu_platform_auth_local.module import Module
-from gpu_platform_contracts.module import ModuleContext
-from gpu_platform_contracts.testing import AuthContract
+from tenon_auth_local.module import Module
+from tenon_contracts.module import ModuleContext
+from tenon_contracts.testing import AuthContract
 
 pytestmark = pytest.mark.django_db
 

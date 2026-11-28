@@ -3,7 +3,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 from unittest import TestCase
-from gpu_platform_storage_rawfile.module import COPY_SCRIPT
+from tenon_storage_rawfile.module import COPY_SCRIPT
 
 
 class WorkspaceDataCopyTests(TestCase):

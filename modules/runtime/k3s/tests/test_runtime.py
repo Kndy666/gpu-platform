@@ -3,13 +3,13 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from gpu_platform_contracts.environment import EnvironmentIdentity
-from gpu_platform_contracts.handoffs import GPUAllocation, GPUWorker, TaskInputs, Volume
-from gpu_platform_contracts.messages import TaskSpec
-from gpu_platform_contracts.module import ModuleContext
-from gpu_platform_contracts.testing import RuntimeContract
-from gpu_platform_runtime_k3s.client import Client
-from gpu_platform_runtime_k3s.module import Module
+from tenon_contracts.environment import EnvironmentIdentity
+from tenon_contracts.handoffs import GPUAllocation, GPUWorker, TaskInputs, Volume
+from tenon_contracts.messages import TaskSpec
+from tenon_contracts.module import ModuleContext
+from tenon_contracts.testing import RuntimeContract
+from tenon_runtime_k3s.client import Client
+from tenon_runtime_k3s.module import Module
 
 
 class Cluster:
@@ -151,7 +151,7 @@ def test_cpu_memory_limits_and_identity_apply_to_execution(execution, with_worke
             id="gpu", task_id=task.id, node_id=task.node_id, form="nvidia-mps", devices=[],
             environment={"NVIDIA_VISIBLE_DEVICES": "void"},
             worker=GPUWorker(image="example.invalid/worker", client_directory="/client", ready_file="/tmp/ready",
-                             environment={"NVIDIA_VISIBLE_DEVICES": "device-a", "PLATFORM_GPU_LEASE": "fixture"}),
+                             environment={"NVIDIA_VISIBLE_DEVICES": "device-a", "TENON_GPU_LEASE": "fixture"}),
         )
     runtime.start(task, inputs)
     pod = next(obj for (kind, _), obj in cluster.objects.items() if kind == "Pod")
@@ -166,7 +166,7 @@ def test_cpu_memory_limits_and_identity_apply_to_execution(execution, with_worke
             assert sum(int(r[key].removesuffix(suffix)) for r in (resources["limits"], worker["resources"]["limits"])) == total
         workspace = spec["containers"][0]
         assert {item["name"]: item["value"] for item in workspace["env"]}["NVIDIA_VISIBLE_DEVICES"] == "void"
-        assert "PLATFORM_GPU_LEASE" not in {item["name"] for item in workspace["env"]}
+        assert "TENON_GPU_LEASE" not in {item["name"] for item in workspace["env"]}
         assert any(mount["mountPath"] == "/client" and mount["readOnly"] for mount in workspace["volumeMounts"])
     else:
         assert resources["limits"]["cpu"] == str(task.resources["cpu"])
@@ -220,7 +220,7 @@ def test_replacement_workload_is_not_adopted(execution):
     runtime.start(task, inputs)
     for (kind, _), obj in cluster.objects.items():
         if kind == "Pod":
-            obj["metadata"]["annotations"]["platform.task"] = "different-task"
+            obj["metadata"]["annotations"]["tenon.dev/task"] = "different-task"
     with pytest.raises(PermissionError):
         runtime.status(task.id)
 
@@ -261,7 +261,7 @@ def test_lost_workload_reply_uses_observed_workload(execution, monkeypatch):
 
 
 def test_registry_ca_and_reader_credentials_mount_in_environment(execution):
-    from gpu_platform_contracts.handoffs import Image
+    from tenon_contracts.handoffs import Image
 
     runtime, cluster, task, inputs = execution
     inputs.image = Image(
@@ -307,10 +307,10 @@ def test_installed_local_catalog_survives_runtime_restart(execution):
 
 
 def test_assessment_counts_reservations_without_advancing_pending_execution(execution):
-    from gpu_platform_contracts.assessment import ResourceIntent
+    from tenon_contracts.assessment import ResourceIntent
 
     runtime, cluster, task, inputs = execution
-    objects = __import__("gpu_platform_runtime_k3s.manifests", fromlist=["task_objects"]).task_objects(
+    objects = __import__("tenon_runtime_k3s.manifests", fromlist=["task_objects"]).task_objects(
         task, inputs, {}
     )
     runtime.save(task.id, {"task": task.model_dump(mode="json"), "preparing": objects, "objects": []})
@@ -358,7 +358,7 @@ def task_spec(execution):
 
 @pytest.fixture
 def task_inputs(execution, tmp_path):
-    from gpu_platform_contracts.handoffs import ReadOnlyDirectory
+    from tenon_contracts.handoffs import ReadOnlyDirectory
 
     inputs = execution[3]
     inputs.datasets = [
@@ -386,8 +386,8 @@ def await_task(execution):
 @pytest.fixture
 def environment_probe(execution):
     def probe(runtime, identifier):
-        from pathlib import Path
-        from gpu_platform_runtime_k3s import module
+        from pathlib import Path, PurePosixPath
+        from tenon_runtime_k3s import module
 
         pod = next(obj for (kind, _), obj in execution[1].objects.items() if kind == "Pod")
         spec = pod["spec"]
@@ -396,7 +396,7 @@ def environment_probe(execution):
         ssh = any(port["containerPort"] == 2222 for port in container["ports"])
         return {
             "ssh": ssh,
-            "vscode": ssh and "/run/platform" in mounts,
+            "vscode": ssh and str(PurePosixPath(container["command"][1]).parent) in mounts,
             "isolated_identity": spec["securityContext"]["runAsNonRoot"]
             and not spec["automountServiceAccountToken"],
             "home_directory": "/home/member" in mounts,

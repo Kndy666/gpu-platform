@@ -1,6 +1,6 @@
-from gpu_platform_contracts.module import ModuleContext
-from gpu_platform_contracts.resources import GPURequest
-from gpu_platform_gpu_nvidia_mps.module import Module
+from tenon_contracts.module import ModuleContext
+from tenon_contracts.resources import GPURequest
+from tenon_gpu_nvidia_mps.module import Module
 
 
 def inventory():
@@ -79,7 +79,7 @@ def test_failed_release_keeps_durable_reservation_until_retry(tmp_path, driver):
 
 
 def test_assessment_selects_devices_without_creating_leases_or_driver_state(tmp_path):
-    from gpu_platform_contracts.assessment import ResourceIntent
+    from tenon_contracts.assessment import ResourceIntent
     def no_driver_calls(*args, **kwargs):
         raise AssertionError("resource assessment executed a driver mutation")
     module = Module(ModuleContext(state_directory=tmp_path), inventory=inventory, run=no_driver_calls)

@@ -6,14 +6,14 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import Client
 from django.utils import timezone
 
-from gpu_platform_control.core.events.models import Notification, NotificationSettings
-from gpu_platform_control.core.nodes.models import ComputeNode
-from gpu_platform_control.core.notifications import MANUAL_NOTICE, deliver_one, mark_node_offline
-from gpu_platform_control.core.services import audit
-from gpu_platform_control.services import inbox
-from gpu_platform_control.services.boundary import NotFound
-from gpu_platform_control.services.notifications import set_notification_receiver
-from gpu_platform_control.slots.configuration import cluster_config
+from tenon_control.core.events.models import Notification, NotificationSettings
+from tenon_control.core.nodes.models import ComputeNode
+from tenon_control.core.notifications import MANUAL_NOTICE, deliver_one, mark_node_offline
+from tenon_control.core.services import audit
+from tenon_control.services import inbox
+from tenon_control.services.boundary import NotFound
+from tenon_control.services.notifications import set_notification_receiver
+from tenon_control.slots.configuration import cluster_config
 
 
 pytestmark = pytest.mark.django_db
@@ -21,7 +21,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def members(settings):
-    settings.PLATFORM_CLUSTER_CONFIG = {
+    settings.TENON_CLUSTER_CONFIG = {
         "control": {"notify": [{"module": "inapp"}, {"module": "pushplus"}]},
         "hosts": {"main": {"roles": ["control", "node"]}},
     }

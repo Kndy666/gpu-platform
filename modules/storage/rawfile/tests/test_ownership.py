@@ -7,10 +7,10 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
-import gpu_platform_storage_rawfile
+import tenon_storage_rawfile
 
 spec = importlib.util.spec_from_file_location(
-    "rawfile_permissions", Path(gpu_platform_storage_rawfile.__file__).parent / "host/rawfile_permissions.py"
+    "rawfile_permissions", Path(tenon_storage_rawfile.__file__).parent / "host/rawfile_permissions.py"
 )
 ownership = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ownership)

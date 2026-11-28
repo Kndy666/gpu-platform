@@ -4,10 +4,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpu_platform_contracts.module import ModuleContext
-from gpu_platform_gpu_nvidia_mps.install import uninstall_host
-from gpu_platform_gpu_nvidia_mps.install import compose
-from gpu_platform_gpu_nvidia_mps.module import Module
+from tenon_contracts.module import ModuleContext
+from tenon_gpu_nvidia_mps.install import uninstall_host
+from tenon_gpu_nvidia_mps.install import compose
+from tenon_gpu_nvidia_mps.module import Module
 
 
 def test_private_daemon_uses_v3_multiuser_and_uninstall_restores_original_compute_mode(tmp_path):

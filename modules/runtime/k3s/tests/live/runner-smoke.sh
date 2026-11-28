@@ -30,20 +30,20 @@ chmod 755 "${test_dir}/config"
 chmod 644 "${test_dir}/config/authorized_keys"
 printf 'TASK_MODE=batch\nTASK_DIRECTORY=/workspace\nTASK_USER=researcher\nTASK_HOME=/home/researcher\nTASK_CPU=2\nTASK_ENV_NAMES=\n' > "${test_dir}/config/task.env"
 printf '#!/bin/bash\necho training\nsleep 30\necho finished\nexit 42\n' > "${test_dir}/config/command.sh"
-cp "${module_root}/src/gpu_platform_runtime_k3s/images/runner.sh" "${test_dir}/config/runner.sh"
+cp "${module_root}/src/tenon_runtime_k3s/images/runner.sh" "${test_dir}/config/runner.sh"
 chmod 644 "${test_dir}/config/"*
 python3 - "${module_root}/src" "${test_dir}/seccomp.json" "$(docker image inspect --format '{{.Architecture}}' "${image}")" <<'PYCODE'
 import json,sys
 from pathlib import Path
 sys.path.insert(0,sys.argv[1])
-from gpu_platform_runtime_k3s.host.workspace_security import seccomp_profile
+from tenon_runtime_k3s.host.workspace_security import seccomp_profile
 Path(sys.argv[2]).write_text(json.dumps(seccomp_profile(sys.argv[3])))
 PYCODE
 docker run --rm --user 0 -v "${test_dir}/work:/workspace" -v "${test_dir}/home:/home/researcher" --entrypoint chown "${image}" 1000:1000 /workspace /home/researcher
 docker run -d --name "${name}" --entrypoint /bin/bash --user 1000:1000 --security-opt seccomp="${test_dir}/seccomp.json" --security-opt apparmor="${apparmor_profile}" \
   --security-opt systempaths=unconfined --device /dev/net/tun \
   -p 127.0.0.1::2222 --tmpfs /run/user:uid=1000,gid=1000,mode=0700 \
-  -v "${test_dir}/config:/run/platform:ro" -v "${test_dir}/work:/workspace" -v "${test_dir}/home:/home/researcher" "${image}" /run/platform/runner.sh /run/platform/task.env >/dev/null
+  -v "${test_dir}/config:/run/tenon:ro" -v "${test_dir}/work:/workspace" -v "${test_dir}/home:/home/researcher" "${image}" /run/tenon/runner.sh /run/tenon/task.env >/dev/null
 address="$(docker port "${name}" 2222/tcp)"
 port="${address##*:}"
 ssh_opts=(-i "${test_dir}/identity" -p "${port}" -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="${test_dir}/known_hosts" -o ConnectTimeout=2)

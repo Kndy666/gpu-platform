@@ -1,4 +1,4 @@
-# GPU Platform
+# Tenon
 
 Turn your servers into a shared workspace for dev environments and batch jobs. Pick a server, request compute and storage, and connect over SSH or VS Code. Manage accounts, quotas, images, shared datasets, and scheduling from one web panel.
 
@@ -9,19 +9,19 @@ Turn your servers into a shared workspace for dev environments and batch jobs. P
 Start with Ubuntu 22.04 or 24.04 on AMD64 or ARM64, mounted data disks, and the driver for your accelerator. From the repository root:
 
 ```bash
-cp config/platform.default.yaml cluster.yaml
+cp config/tenon.default.yaml cluster.yaml
 # Set your public host, architecture, storage paths, and modules in cluster.yaml.
 sudo ./packages/installer/bootstrap.sh
-sudo platformctl install --config cluster.yaml --host main
+sudo tenonctl install --config cluster.yaml --host main
 ```
 
-The installer prepares host dependencies and starts the platform with Docker Compose. Open `http://YOUR_HOST:8000`, sign in as `admin` with the password in the generated root-only `.env`, and change it. See the [deployment guide](docs/en/operations.md) for image preparation, adding servers, and HTTPS setup.
+The installer prepares host dependencies and starts Tenon with Docker Compose. Open `http://YOUR_HOST:8000`, sign in as `admin` with the password in the generated root-only `.env`, and change it. See the [deployment guide](docs/en/operations.md) for image preparation, adding servers, and HTTPS setup.
 
 Use Compose for everyday inspection:
 
 ```bash
-sudo docker compose -f /var/lib/gpu-platform/deploy/main/compose.yaml ps
-sudo docker compose -f /var/lib/gpu-platform/deploy/main/compose.yaml logs --tail 100
+sudo docker compose -f /var/lib/tenon/deploy/main/compose.yaml ps
+sudo docker compose -f /var/lib/tenon/deploy/main/compose.yaml logs --tail 100
 ```
 
 ## Capabilities

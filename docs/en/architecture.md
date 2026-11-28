@@ -31,7 +31,7 @@ flowchart TB
 | `packages/installer` | Python | Cluster config validation, host setup, module install ordering, Docker Compose generation |
 | `modules/<slot>/<implementation>` | Python | Concrete infrastructure implementations loaded via entry points |
 
-Control, node, and installer discover concrete implementations through `gpu_platform.slots.<slot>` entry points and depend only on `contracts`. `import-linter` enforces Python package boundaries.
+Control, node, and installer discover concrete implementations through `tenon.slots.<slot>` entry points and depend only on `contracts`. `import-linter` enforces Python package boundaries.
 
 ## Modules and handoffs
 

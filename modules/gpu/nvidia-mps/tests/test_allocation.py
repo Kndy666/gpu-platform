@@ -1,6 +1,6 @@
 from itertools import permutations
 
-from gpu_platform_gpu_nvidia_mps.allocation import choose_devices
+from tenon_gpu_nvidia_mps.allocation import choose_devices
 
 
 def devices():
@@ -36,7 +36,7 @@ def test_unavailable_devices_are_excluded():
 
 def test_inventory_uses_all_driver_reported_memory(monkeypatch):
     from types import SimpleNamespace
-    from gpu_platform_gpu_nvidia_mps import hardware
+    from tenon_gpu_nvidia_mps import hardware
     def attributes(pointer, attribute, index):
         pointer._obj.value = 80
         return 0

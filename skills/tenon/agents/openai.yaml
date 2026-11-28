@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tenon"
+  short_description: "Request environments and manage compute resources via API"
+  default_prompt: "Use $tenon to request a development environment and return its connection settings."

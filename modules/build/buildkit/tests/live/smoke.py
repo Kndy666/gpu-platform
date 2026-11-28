@@ -17,10 +17,10 @@ from uuid import uuid4
 
 import requests
 
-from gpu_platform_build_buildkit.module import Module as BuildKit
-from gpu_platform_contracts.module import ModuleContext
-from gpu_platform_contracts.slots.build import BuildSpec
-from gpu_platform_registry_zot.module import Module as Registry
+from tenon_build_buildkit.module import Module as BuildKit
+from tenon_contracts.module import ModuleContext
+from tenon_contracts.slots.build import BuildSpec
+from tenon_registry_zot.module import Module as Registry
 
 
 def run(arguments, **options):
@@ -77,7 +77,7 @@ def main():
     parser.add_argument("--apt-mirror", default="")
     arguments = parser.parse_args()
     architecture = {"x86_64": "amd64", "aarch64": "arm64"}[platform.machine()]
-    identity = "gpu-platform-build-smoke-" + uuid4().hex[:12]
+    identity = "tenon-build-smoke-" + uuid4().hex[:12]
     registry_name, builder_name = identity + "-registry", identity + "-builder"
     network, volume = identity + "-network", identity + "-cache"
     registry_image = arguments.registry_image or f"ghcr.io/project-zot/zot-linux-{architecture}:v2.1.22"

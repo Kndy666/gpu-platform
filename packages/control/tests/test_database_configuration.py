@@ -1,6 +1,6 @@
 from pathlib import Path
 import pytest
-from gpu_platform_control.settings.database import database_settings
+from tenon_control.settings.database import database_settings
 
 
 def test_sqlite_relative_database_uses_state_directory(tmp_path):

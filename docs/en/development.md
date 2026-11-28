@@ -14,8 +14,8 @@ uv run pytest
 uv run ruff check packages modules tests
 uv run mypy packages/contracts/src packages/control/src packages/node/src packages/installer/src modules/*/*/src
 uv run lint-imports
-DJANGO_SETTINGS_MODULE=gpu_platform_control.settings.test uv run python -m gpu_platform_control.manage check
-DJANGO_SETTINGS_MODULE=gpu_platform_control.settings.test uv run python -m gpu_platform_control.manage check_translations --compile
+DJANGO_SETTINGS_MODULE=tenon_control.settings.test uv run python -m tenon_control.manage check
+DJANGO_SETTINGS_MODULE=tenon_control.settings.test uv run python -m tenon_control.manage check_translations --compile
 ```
 
 Frontend panel (`packages/panel`):
@@ -34,14 +34,14 @@ npm run build
 Start the control API against an isolated development state directory:
 
 ```bash
-export DJANGO_DEBUG=1 PLATFORM_HTTPS=0
-export PLATFORM_DATA="$PWD/runtime/development"
-export PLATFORM_CONFIG="$PWD/config/platform.default.yaml"
-export PLATFORM_HOST=main
-export PLATFORM_INITIAL_ADMIN_PASSWORD=change-this-development-password
-uv run python -m gpu_platform_control.manage initdb
-uv run python -m gpu_platform_control.manage bootstrap
-uv run python -m gpu_platform_control.manage runserver 127.0.0.1:8000
+export DJANGO_DEBUG=1 TENON_HTTPS=0
+export TENON_DATA="$PWD/runtime/development"
+export TENON_CONFIG="$PWD/config/tenon.default.yaml"
+export TENON_HOST=main
+export TENON_INITIAL_ADMIN_PASSWORD=change-this-development-password
+uv run python -m tenon_control.manage initdb
+uv run python -m tenon_control.manage bootstrap
+uv run python -m tenon_control.manage runserver 127.0.0.1:8000
 ```
 
 In a second terminal, start the Vue panel dev server (proxies `/api/` and `/healthz` to `http://127.0.0.1:8000`):
@@ -58,14 +58,14 @@ Open `http://127.0.0.1:5173`. Executing real tasks also requires a configured ex
 When changing endpoints or schemas in `packages/control`, export the updated OpenAPI schema and regenerate TypeScript definitions:
 
 ```bash
-DJANGO_SETTINGS_MODULE=gpu_platform_control.settings.test uv run python -c "
+DJANGO_SETTINGS_MODULE=tenon_control.settings.test uv run python -c "
 import django, json
 django.setup()
-from gpu_platform_control.api import api
+from tenon_control.api import api
 print(json.dumps(api.get_openapi_schema(), ensure_ascii=False))
-" > /tmp/gpu-platform-openapi.json
-cd packages/panel && npx openapi-typescript /tmp/gpu-platform-openapi.json -o src/api/openapi.d.ts
-rm /tmp/gpu-platform-openapi.json
+" > /tmp/tenon-openapi.json
+cd packages/panel && npx openapi-typescript /tmp/tenon-openapi.json -o src/api/openapi.d.ts
+rm /tmp/tenon-openapi.json
 ```
 
 ## Conventions

@@ -8,9 +8,9 @@ from decimal import Decimal
 
 import pytest
 
-from gpu_platform_contracts.environment import EnvironmentIdentity
-from gpu_platform_contracts.handoffs import GPUAllocation, Image, Volume
-from gpu_platform_contracts.messages import (
+from tenon_contracts.environment import EnvironmentIdentity
+from tenon_contracts.handoffs import GPUAllocation, Image, Volume
+from tenon_contracts.messages import (
     Command,
     Operation,
     Reply,
@@ -19,14 +19,14 @@ from gpu_platform_contracts.messages import (
     encode_message,
     read_message,
 )
-from gpu_platform_contracts.module import ModuleDescriptor
-from gpu_platform_contracts.resources import GPURequest, ResourceUsage
-from gpu_platform_contracts.texts import Message
-from gpu_platform_contracts.testing.helpers import await_result
-from gpu_platform_node.commands import NodeEngine
-from gpu_platform_node.daemon import Server
-from gpu_platform_node.datasets import Datasets
-from gpu_platform_node.sync import Streams, relay
+from tenon_contracts.module import ModuleDescriptor
+from tenon_contracts.resources import GPURequest, ResourceUsage
+from tenon_contracts.texts import Message
+from tenon_contracts.testing.helpers import await_result
+from tenon_node.commands import NodeEngine
+from tenon_node.daemon import Server
+from tenon_node.datasets import Datasets
+from tenon_node.sync import Streams, relay
 
 
 class Runtime:
@@ -372,7 +372,7 @@ def test_runtime_catalog_drives_registry_free_dispatch(engine, task_spec):
 
 
 def test_terminal_build_access_revoked_after_node_restart(engine, tmp_path):
-    from gpu_platform_contracts.slots.build import BuildResult
+    from tenon_contracts.slots.build import BuildResult
 
     released = []
 
@@ -396,7 +396,7 @@ def test_terminal_build_access_revoked_after_node_restart(engine, tmp_path):
 
 
 def test_assessment_combines_slot_quantities_without_reserving(engine):
-    from gpu_platform_contracts.assessment import ResourceAssessment, ResourceIntent
+    from tenon_contracts.assessment import ResourceAssessment, ResourceIntent
 
     engine.slots["runtime"].assess = lambda intent: ResourceAssessment(feasible=True, quantities={"cpu": 2})
     engine.slots["storage"].assess = lambda intent: ResourceAssessment(
@@ -531,7 +531,7 @@ def test_reports_durable_byte_progress_and_failed_streams(engine, tmp_path):
 
 
 def test_committed_build_result_survives_cleanup_and_does_not_reexecute(engine, tmp_path):
-    from gpu_platform_contracts.slots.build import BuildResult
+    from tenon_contracts.slots.build import BuildResult
 
     calls, released = [], []
     source = Image(
@@ -585,7 +585,7 @@ def test_terminal_ack_removes_task_from_reports_without_losing_query(engine, tas
 
 
 def test_accelerator_slot_receives_scalar_resource_intent(engine):
-    from gpu_platform_contracts.assessment import ResourceIntent, ResourceAssessment
+    from tenon_contracts.assessment import ResourceIntent, ResourceAssessment
     intent = ResourceIntent(resources={"accelerator_count":1})
     for name in ["runtime","storage"]:
         engine.slots[name].assess = lambda supplied: ResourceAssessment(feasible=True)
@@ -596,8 +596,8 @@ def test_accelerator_slot_receives_scalar_resource_intent(engine):
 
 
 def test_file_download_range_uses_transport_without_staging_payload(engine, tmp_path):
-    from gpu_platform_contracts.module import ModuleContext
-    from gpu_platform_transport_local.module import Module
+    from tenon_contracts.module import ModuleContext
+    from tenon_transport_local.module import Module
     path = tmp_path / 'source-file'
     payload = bytes(range(256)) * 10000
     path.write_bytes(payload)

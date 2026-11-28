@@ -12,8 +12,8 @@
 使用 Bearer 令牌检查账号与权限：
 
 ```bash
-curl -H "Authorization: Bearer $GPU_PLATFORM_TOKEN" \
-  "$GPU_PLATFORM_URL/api/v1/me"
+curl -H "Authorization: Bearer $TENON_TOKEN" \
+  "$TENON_URL/api/v1/me"
 ```
 
 通过 `/me.permissions`、`/me.effective_limits` 和 `/nodes` 查询可用服务器；`/resources`、`/gpus` 和 `/images?available=true` 支持 `?node=ID` 过滤。
@@ -68,12 +68,12 @@ curl -H "Authorization: Bearer $GPU_PLATFORM_TOKEN" \
 
 ## 使用 Agent skill
 
-从 `/api/v1/skill.zip` 下载或直接使用仓库中的 [skills/gpu-platform](../../skills/gpu-platform)。随附的 Python 标准库客户端自动处理 Bearer 认证、幂等键和任务就绪等待：
+从 `/api/v1/skill.zip` 下载或直接使用仓库中的 [skills/tenon](../../skills/tenon)。随附的 Python 标准库客户端自动处理 Bearer 认证、幂等键和任务就绪等待：
 
 ```bash
-python3 skills/gpu-platform/scripts/client.py request GET /api/v1/me
-python3 skills/gpu-platform/scripts/client.py request POST /api/v1/tasks --json @request.json
-python3 skills/gpu-platform/scripts/client.py wait TASK_UUID --timeout 300
+python3 skills/tenon/scripts/client.py request GET /api/v1/me
+python3 skills/tenon/scripts/client.py request POST /api/v1/tasks --json @request.json
+python3 skills/tenon/scripts/client.py wait TASK_UUID --timeout 300
 ```
 
-完整接口参数与运维流程见 [skills/gpu-platform/references/api.md](../../skills/gpu-platform/references/api.md)。
+完整接口参数与运维流程见 [skills/tenon/references/api.md](../../skills/tenon/references/api.md)。

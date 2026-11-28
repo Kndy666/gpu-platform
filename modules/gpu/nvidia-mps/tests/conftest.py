@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from gpu_platform_gpu_nvidia_mps import private_server
+from tenon_gpu_nvidia_mps import private_server
 
 
 class Driver:

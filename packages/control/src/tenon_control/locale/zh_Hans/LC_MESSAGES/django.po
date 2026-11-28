@@ -1,0 +1,1898 @@
+# Simplified Chinese translations.
+msgid ""
+msgstr "Project-Id-Version: tenon-control 0.4.0\nLanguage: zh_Hans\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=1; plural=0;\n"
+
+msgid " GPUs"
+msgstr " 张"
+
+msgid " cores"
+msgstr " 核"
+
+msgid " public data"
+msgstr " 共享数据集"
+
+msgid " · Run"
+msgstr " · 运行"
+
+msgid "1 day"
+msgstr "1 天"
+
+msgid "1 year"
+msgstr "1 年"
+
+msgid "30 days"
+msgstr "30 天"
+
+msgid "7 days"
+msgstr "7 天"
+
+msgid "90 days"
+msgstr "90 天"
+
+msgid "A deployment has one local node."
+msgstr "只能有一个本机执行服务器。"
+
+msgid "API token"
+msgstr "API 令牌"
+
+msgid "Accounts removed"
+msgstr "已移除账号"
+
+msgid "Action recorded."
+msgstr "操作已记录。"
+
+msgid "Actions"
+msgstr "操作"
+
+msgid "Actor"
+msgstr "操作人"
+
+msgid "Add SSH key"
+msgstr "添加 SSH 公钥"
+
+msgid "Add an SSH public key before submitting a task."
+msgstr "请先添加 SSH 公钥。"
+
+msgid "Add member"
+msgstr "增加成员"
+
+msgid "Adjust the per-device requests or GPU count to fit the available quotas."
+msgstr "当前配置无法同时满足各卡额度，请调整其他行或 GPU 数量。"
+
+msgid "Administrator"
+msgstr "管理员"
+
+msgid "Administrator permission is required."
+msgstr "需要管理员权限。"
+
+msgid "Allocated"
+msgstr "已分配"
+
+msgid "An extension requires ends_at."
+msgstr "延期需要 ends_at。"
+
+msgid "Approval policy"
+msgstr "审批方式"
+
+msgid "Approve"
+msgstr "通过"
+
+msgid "Approve request"
+msgstr "批准申请"
+
+msgid "Approved"
+msgstr "已通过"
+
+msgid "Approved by the member approval policy"
+msgstr "按成员审批配置自动通过"
+
+msgid "Architecture"
+msgstr "架构"
+
+msgid "Ask another administrator to change your administrator privileges."
+msgstr "请通过另一位管理员调整自己的管理权限。"
+
+msgid "Audit log"
+msgstr "审计记录"
+
+msgid "Automatic approval"
+msgstr "自动通过"
+
+msgid "Automatic approval failed: "
+msgstr "自动审批未完成："
+
+msgid "Available"
+msgstr "可用"
+
+msgid "Available GPUs cannot satisfy the per-device compute and memory requests."
+msgstr "没有足够的 GPU 满足每卡显存和算力申请。"
+
+msgid "Awaiting review"
+msgstr "待审核"
+
+msgid "Batch tasks run until the command exits. Omit ends_at."
+msgstr "批处理任务在命令退出时结束，请省略 ends_at。"
+
+msgid "Build context Git URL (optional, HTTPS)"
+msgstr "构建上下文 Git URL（可选，HTTPS）"
+
+msgid "Build contexts require a public Git host."
+msgstr "不允许内网构建上下文。"
+
+msgid "Build log"
+msgstr "构建日志"
+
+msgid "Building"
+msgstr "构建中"
+
+msgid "CPU architecture"
+msgstr "CPU 架构"
+
+msgid "CPU cores"
+msgstr "CPU 核"
+
+msgid "Cancel task"
+msgstr "取消任务"
+
+msgid "Canceled"
+msgstr "人工取消"
+
+msgid "Canceling"
+msgstr "正在取消"
+
+msgid "Capacity GiB"
+msgstr "容量 GiB"
+
+msgid "Change password"
+msgstr "修改密码"
+
+msgid "Check the request fields."
+msgstr "请检查请求字段。"
+
+msgid "Choose a later end time and provide a reason."
+msgstr "请选择更晚的结束时间，并填写原因。"
+
+msgid "Choose a later end time."
+msgstr "请选择更晚的结束时间。"
+
+msgid "Clean data"
+msgstr "清理数据"
+
+msgid "Clean test environments"
+msgstr "清理测试环境"
+
+msgid "Command"
+msgstr "运行命令"
+
+msgid "Completed"
+msgstr "完成"
+
+msgid "Compute nodes"
+msgstr "服务器"
+
+msgid "Concurrent tasks"
+msgstr "并发任务数"
+
+msgid "Configuration scope"
+msgstr "配置范围"
+
+msgid "Configured environment"
+msgstr "已配置的环境"
+
+msgid "Connection method"
+msgstr "连接方式"
+
+msgid "Containers"
+msgstr "容器"
+
+msgid "Create API token"
+msgstr "生成 API 令牌"
+
+msgid "Create group"
+msgstr "新建用户组"
+
+msgid "Created"
+msgstr "创建时间"
+
+msgid "Current accounts"
+msgstr "当前账号数"
+
+msgid "Current tasks"
+msgstr "当前任务数"
+
+msgid "Database schema differs from the models: "
+msgstr "数据库结构与当前模型不一致："
+
+msgid "Default for new members"
+msgstr "新成员默认加入"
+
+msgid "Default group"
+msgstr "默认用户组"
+
+msgid "Delete group"
+msgstr "删除用户组"
+
+msgid "Delete task record"
+msgstr "删除任务记录"
+
+msgid "Delete volume"
+msgstr "删除数据卷"
+
+msgid "Deletion error"
+msgstr "删除错误"
+
+msgid "Delivered to channel"
+msgstr "已提交渠道"
+
+msgid "Delivery failed"
+msgstr "发送失败"
+
+msgid "Description"
+msgstr "说明"
+
+msgid "Destination group"
+msgstr "迁入用户组"
+
+msgid "Details"
+msgstr "详情"
+
+msgid "Development environments"
+msgstr "开发环境"
+
+msgid "Disable SSH key"
+msgstr "停用 SSH 公钥"
+
+msgid "Disabled"
+msgstr "已停用"
+
+msgid "Disconnected"
+msgstr "未连接"
+
+#, python-brace-format
+msgid "Each environment may run for up to {value_0} hours."
+msgstr "单次环境最长 {value_0} 小时。"
+
+#, python-brace-format
+msgid "Each extension may add up to {value_0} hours."
+msgstr "每次最多延长 {value_0} 小时，与新建环境一致。"
+
+msgid "Email"
+msgstr "邮箱"
+
+msgid "Enable"
+msgstr "启用"
+
+msgid "Enable SSH key"
+msgstr "启用 SSH 公钥"
+
+msgid "Enable account"
+msgstr "启用账号"
+
+msgid "Enable notifications"
+msgstr "启用微信推送"
+
+msgid "Enable reporting"
+msgstr "启用同步"
+
+msgid "Enable status reporting"
+msgstr "启用状态同步"
+
+msgid "Enabled public keys"
+msgstr "可用公钥数"
+
+msgid "End"
+msgstr "结束"
+
+msgid "Ends at"
+msgstr "结束时间"
+
+msgid "Enter 1–1440 minutes."
+msgstr "请输入 1–1440 分钟。"
+
+msgid "Enter a command to run."
+msgstr "请填写运行命令。"
+
+msgid "Enter a complete 32-character PushPlus token."
+msgstr "请输入完整的 32 位 PushPlus Token。"
+
+msgid "Enter a reason for the extension."
+msgstr "请填写延期原因。"
+
+msgid "Enter a receiver token to enable notifications."
+msgstr "启用推送前请填写 Token。"
+
+msgid "Enter a valid HTTPS Git URL."
+msgstr "请输入有效的 HTTPS Git URL。"
+
+msgid "Enter a valid quota."
+msgstr "请输入有效的配额。"
+
+#, python-brace-format
+msgid "Enter a value from 1 to {value_0}."
+msgstr "请输入 1–{value_0}。"
+
+msgid "Enter the member quota."
+msgstr "请填写成员额度。"
+
+msgid "Environment expired"
+msgstr "交互任务到期"
+
+msgid "Environment images"
+msgstr "环境镜像"
+
+msgid "Environment save"
+msgstr "环境保存"
+
+msgid "Environment variables"
+msgstr "环境变量"
+
+msgid "Environment variables must be a JSON object with up to 64 entries."
+msgstr "环境变量必须是 JSON 对象，最多 64 项。"
+
+msgid "Error"
+msgstr "错误"
+
+msgid "Execution mode"
+msgstr "运行模式"
+
+msgid "Exit code"
+msgstr "退出码"
+
+msgid "Expand home volume"
+msgstr "扩容个人卷"
+
+msgid "Extend environment"
+msgstr "延长交互任务"
+
+msgid "Extend until"
+msgstr "延期至"
+
+msgid "Extension approved"
+msgstr "延期通过"
+
+msgid "Extension approved."
+msgstr "延期已通过。"
+
+msgid "Extension rejected"
+msgstr "延期拒绝"
+
+msgid "Extension request"
+msgstr "延期申请"
+
+msgid "Extension request submitted."
+msgstr "延期申请已提交。"
+
+msgid "Extension requested"
+msgstr "申请延期"
+
+msgid "Extension review completed."
+msgstr "延期审批已完成。"
+
+msgid "Extensions per environment"
+msgstr "每个环境可延期次数"
+
+msgid "Extensions used"
+msgstr "已延期次数"
+
+msgid "Failed"
+msgstr "失败"
+
+msgid "Fingerprint"
+msgstr "指纹"
+
+msgid "For example: laptop, agent"
+msgstr "例如：笔记本、Agent"
+
+msgid "Force stop"
+msgstr "强制停止"
+
+msgid "Free GiB"
+msgstr "空闲 GiB"
+
+msgid "Full name"
+msgstr "姓名"
+
+msgid "GPU compute limit per device %"
+msgstr "单卡算力上限 %"
+
+msgid "GPU count"
+msgstr "GPU 数量"
+
+msgid "GPU inventory is unavailable. Try again after the next report."
+msgstr "GPU 设备信息不足，请稍后重试。"
+
+msgid "GPU memory limit per device GiB"
+msgstr "单卡显存上限 GiB"
+
+#, python-brace-format
+msgid "GPU {value_0} compute exceeds the per-device limit of {value_1}%."
+msgstr "第 {value_0} 张 GPU 算力超过单卡上限 {value_1}%。"
+
+#, python-brace-format
+msgid "GPU {value_0} compute must be between 2% and 100%."
+msgstr "第 {value_0} 张 GPU 的算力需为 2–100%。"
+
+#, python-brace-format
+msgid "GPU {value_0} has an invalid request format."
+msgstr "第 {value_0} 张 GPU 的配置格式不正确。"
+
+#, python-brace-format
+msgid "GPU {value_0} memory exceeds the per-device limit of {value_1} GiB."
+msgstr "第 {value_0} 张 GPU 显存超过单卡上限 {value_1} GiB。"
+
+#, python-brace-format
+msgid "GPU {value_0} requires at least 1 GiB of memory."
+msgstr "第 {value_0} 张 GPU 的显存至少为 1 GiB。"
+
+msgid "Git URL"
+msgstr "Git 地址"
+
+msgid "Group deleted."
+msgstr "用户组已删除。"
+
+msgid "Group name"
+msgstr "用户组名称"
+
+msgid "Group saved."
+msgstr "用户组已保存。"
+
+msgid "Healthy"
+msgstr "健康"
+
+msgid "High"
+msgstr "高"
+
+msgid "Home volume"
+msgstr "个人卷"
+
+msgid "Home volume GiB"
+msgstr "个人卷 GiB"
+
+#, python-brace-format
+msgid "Home volume capacity exceeds your limit of {value_0} GiB."
+msgstr "个人卷容量超过成员上限 {value_0} GiB。"
+
+msgid "Home volume capacity exceeds your quota."
+msgstr "个人卷容量超出成员额度。"
+
+msgid "Home volume capacity exceeds your quota. Ask an administrator to adjust it."
+msgstr "个人卷容量超过成员上限，请管理员调整。"
+
+msgid "Home volume deletion requires an administrator."
+msgstr "个人卷需要管理员操作。"
+
+msgid "Home volume limit GiB"
+msgstr "个人卷上限 GiB"
+
+msgid "Idempotency-Key must contain 1–128 visible ASCII characters."
+msgstr "Idempotency-Key 需为 1–128 位可见 ASCII 字符。"
+
+msgid "Image build"
+msgstr "镜像构建"
+
+msgid "Image build completed"
+msgstr "镜像构建完成"
+
+msgid "Image build failed"
+msgstr "镜像构建失败"
+
+msgid "Image quota GiB"
+msgstr "镜像额度 GiB"
+
+msgid "Image deleted"
+msgstr "镜像已删除"
+
+msgid "Image reference"
+msgstr "镜像地址"
+
+msgid "Images"
+msgstr "镜像"
+
+msgid "Images removed"
+msgstr "已移除镜像"
+
+msgid "Initial password"
+msgstr "初始密码"
+
+msgid "Invalid SSH username."
+msgstr "无效 SSH 用户名。"
+
+msgid "Invalid environment variable format."
+msgstr "环境变量格式不正确。"
+
+msgid "Invalid execution mode."
+msgstr "无效运行模式。"
+
+msgid "Invalid public key. RSA keys require at least 3072 bits."
+msgstr "无效公钥；RSA 至少 3072 bit。"
+
+msgid "Invalid receiver field."
+msgstr "接收信息字段格式无效。"
+
+msgid "Invalid resource extensions."
+msgstr "扩展资源配置无效。"
+
+msgid "Invalid username or password."
+msgstr "用户名或密码错误。"
+
+msgid "Jobs"
+msgstr "批处理任务"
+
+msgid "Keep at least one user group."
+msgstr "至少保留一个用户组。"
+
+msgid "Keep or increase the home volume capacity."
+msgstr "个人卷支持扩容，请保留当前容量或增加容量。"
+
+msgid "Key name"
+msgstr "密钥名称"
+
+msgid "Live"
+msgstr "实时"
+
+msgid "Local"
+msgstr "本机"
+
+msgid "Long-running program"
+msgstr "批处理任务运行时间较长"
+
+msgid "Long-term members"
+msgstr "长期用户"
+
+msgid "Maintenance"
+msgstr "维护中"
+
+msgid "Manual approval"
+msgstr "人工审批"
+
+msgid "Maximum environment duration (hours)"
+msgstr "环境最长时段（小时）"
+
+msgid "Member resource quotas"
+msgstr "成员资源额度"
+
+msgid "Member settings saved."
+msgstr "成员设置已保存。"
+
+msgid "Members and accounts"
+msgstr "成员与账号"
+
+msgid "Members moved"
+msgstr "已迁移成员"
+
+msgid "Memory"
+msgstr "内存"
+
+msgid "Memory GiB"
+msgstr "内存 GiB"
+
+msgid "Metrics stale"
+msgstr "采样过期"
+
+msgid "Move members to"
+msgstr "将成员移至"
+
+msgid "Name"
+msgstr "名称"
+
+msgid "New development environment"
+msgstr "新建开发环境"
+
+msgid "New end time"
+msgstr "新的结束时间"
+
+msgid "New password"
+msgstr "新密码"
+
+msgid "No"
+msgstr "否"
+
+msgid "No images available"
+msgstr "暂无可用镜像"
+
+msgid "No running development environments"
+msgstr "暂无运行中的开发环境"
+
+msgid "Node name"
+msgstr "服务器名称"
+
+msgid "Node service account"
+msgstr "服务器服务账户"
+
+msgid "Nodes"
+msgstr "服务器"
+
+msgid "Normal"
+msgstr "普通"
+
+msgid "Notes"
+msgstr "备注"
+
+msgid "Notification channel is unavailable."
+msgstr "通知渠道不可用。"
+
+msgid "Notification events"
+msgstr "推送事件"
+
+msgid "Notification history"
+msgstr "推送记录"
+
+msgid "Notification settings"
+msgstr "推送设置"
+
+msgid "Notification settings saved."
+msgstr "推送设置已保存。"
+
+msgid "Notified at"
+msgstr "通知时间"
+
+msgid "Object name"
+msgstr "对象名称"
+
+msgid "Offline"
+msgstr "离线"
+
+msgid "Online"
+msgstr "正常"
+
+msgid "Only pending requests can be rejected."
+msgstr "只能拒绝待审核申请。"
+
+msgid "Owner"
+msgstr "所属用户"
+
+msgid "Maintenance mode"
+msgstr "维护模式"
+
+msgid "Pending approval"
+msgstr "待审批"
+
+msgid "Pending synchronization"
+msgstr "等待同步"
+
+msgid "Per-device requests"
+msgstr "逐卡配置"
+
+msgid "Permanent"
+msgstr "永久"
+
+msgid "Permission denied."
+msgstr "无权操作。"
+
+msgid "Platform"
+msgstr "平台"
+
+msgid "Preparing environment"
+msgstr "准备环境"
+
+msgid "Priority"
+msgstr "优先级"
+
+msgid "Provide a username and password."
+msgstr "请提供用户名和密码。"
+
+msgid "Provide a valid Bearer token."
+msgstr "请提供有效的 Bearer 访问令牌。"
+
+msgid "Public datasets"
+msgstr "共享数据集"
+
+msgid "Public key"
+msgstr "公钥"
+
+msgid "Public key added. Running environments are being updated."
+msgstr "公钥已添加，正在同步至运行中的容器。"
+
+msgid "Public key disabled. Running environments are being updated."
+msgstr "公钥已停用，正在同步至运行中的容器。"
+
+msgid "Public key enabled. Running environments are being updated."
+msgstr "公钥已启用，正在同步至运行中的容器。"
+
+msgid "Public key fingerprint"
+msgstr "公钥指纹"
+
+msgid "Queued"
+msgstr "排队中"
+
+msgid "Queued for build"
+msgstr "待构建"
+
+msgid "Queued tasks"
+msgstr "排队任务"
+
+msgid "Reason"
+msgstr "原因"
+
+msgid "Scheduled deletion"
+msgstr "计划删除"
+
+msgid "Deleted"
+msgstr "已删除"
+
+msgid "Deleted at"
+msgstr "删除时间"
+
+msgid "Deleting"
+msgstr "删除中"
+
+msgid "Deletion error"
+msgstr "删除错误"
+
+msgid "Reject"
+msgstr "拒绝"
+
+msgid "Reject request"
+msgstr "拒绝申请"
+
+msgid "Rejected"
+msgstr "已拒绝"
+
+msgid "Rejection requires an administrator and a reason."
+msgstr "拒绝需要管理员及明确原因。"
+
+msgid "Reminder lead time (minutes)"
+msgstr "提前提醒（分钟）"
+
+msgid "Request approved"
+msgstr "申请已通过"
+
+msgid "Request extension"
+msgstr "申请延期"
+
+msgid "Request rejected"
+msgstr "申请已拒绝"
+
+msgid "Request submitted"
+msgstr "申请已提交"
+
+msgid "Required receiver field."
+msgstr "请填写必需的接收信息。"
+
+msgid "Reserved GiB"
+msgstr "已预留 GiB"
+
+msgid "Resize work volume"
+msgstr "调整工作卷容量"
+
+msgid "Resource request"
+msgstr "资源申请"
+
+msgid "Resources released"
+msgstr "资源已释放"
+
+msgid "Retain until"
+msgstr "保留至"
+
+msgid "Retention after failure (hours)"
+msgstr "失败后保留（小时）"
+
+msgid "Retention after success or cancellation (hours)"
+msgstr "成功或取消后保留（小时）"
+
+msgid "Retention settings saved. They apply when tasks end and snapshot retention starts."
+msgstr "保留时间已保存，将用于后续结束的任务和开始计时的快照。"
+
+msgid "Reverse SSH port on the control host"
+msgstr "主机上的反向 SSH 端口"
+
+msgid "Review completed."
+msgstr "审批已完成。"
+
+msgid "Review notes"
+msgstr "审核意见"
+
+msgid "Reviewed at"
+msgstr "审核时间"
+
+msgid "Reviewer"
+msgstr "审核人"
+
+msgid "Revoke API token"
+msgstr "撤销 API 令牌"
+
+msgid "Running"
+msgstr "运行中"
+
+msgid "SSH keys"
+msgstr "SSH 公钥"
+
+msgid "SSH node"
+msgstr "SSH 服务器"
+
+msgid "SSH port"
+msgstr "SSH 端口"
+
+msgid "SSH ports range from 1 to 65535."
+msgstr "SSH 端口范围为 1–65535。"
+
+msgid "Save failed"
+msgstr "保存失败"
+
+msgid "Saved"
+msgstr "已保存"
+
+msgid "Saved image"
+msgstr "保存的镜像"
+
+msgid "Saving"
+msgstr "保存中"
+
+msgid "Saving environment."
+msgstr "正在保存环境。"
+
+msgid "Schedule image deletion"
+msgstr "计划删除镜像"
+
+msgid "Request image deletion"
+msgstr "请求删除镜像"
+
+msgid "Scheduled"
+msgstr "已预约"
+
+msgid "Select a Git host configured by an administrator."
+msgstr "请选择管理员配置的 Git 站点。"
+
+msgid "Select a development environment."
+msgstr "请选择开发环境。"
+
+msgid "Select a user group."
+msgstr "请选择用户组。"
+
+msgid "Select a valid review action."
+msgstr "请选择有效的审批操作。"
+
+msgid "Select an image."
+msgstr "请选择镜像。"
+
+msgid "Select approve or reject, and provide a reason for rejection."
+msgstr "请选择通过或拒绝，拒绝时填写原因。"
+
+msgid "Select the node's SSH identity."
+msgstr "请选择服务器专属密钥。"
+
+msgid "Select valid start and end times."
+msgstr "请选择有效的开始和结束时间。"
+
+msgid "Sending"
+msgstr "发送中"
+
+msgid "Set a resource limit."
+msgstr "请设置资源限额。"
+
+msgid "Set an initial password."
+msgstr "请设置初始密码。"
+
+msgid "Set as default group"
+msgstr "设为默认组"
+
+msgid "Set compute and memory for each GPU."
+msgstr "请为每张 GPU 设置算力和显存。"
+
+msgid "Settings"
+msgstr "设置"
+
+msgid "Shared"
+msgstr "共享"
+
+msgid "Shared base images are retained."
+msgstr "共享基础镜像继续保留。"
+
+msgid "Shared images"
+msgstr "共享镜像数"
+
+msgid "Simplified Chinese"
+msgstr "简体中文"
+
+msgid "Size (bytes)"
+msgstr "大小（字节）"
+
+msgid "Source environment"
+msgstr "源环境"
+
+msgid "Start"
+msgstr "开始"
+
+msgid "Started at"
+msgstr "启动时间"
+
+msgid "Starting"
+msgstr "启动中"
+
+msgid "Starts at"
+msgstr "开始时间"
+
+msgid "State"
+msgstr "状态"
+
+msgid "Stop requested"
+msgstr "已请求停止"
+
+msgid "Stop task"
+msgstr "停止任务"
+
+msgid "Stopped by user"
+msgstr "用户主动停止"
+
+msgid "Stopping"
+msgstr "正在停止"
+
+msgid "Storage"
+msgstr "存储"
+
+msgid "Storage pool"
+msgstr "存储池"
+
+msgid "Submit a public key in OpenSSH format."
+msgstr "请提交公钥（不支持 authorized_keys 选项或私钥）。"
+
+msgid "Submit image build"
+msgstr "提交镜像构建"
+
+msgid "Submit request"
+msgstr "提交申请"
+
+msgid "Succeeded"
+msgstr "成功"
+
+msgid "Synchronization completed"
+msgstr "同步已完成"
+
+msgid "System event"
+msgstr "系统事件"
+
+msgid "Target"
+msgstr "对象"
+
+msgid "Task ended"
+msgstr "任务已结束"
+
+msgid "Task instance"
+msgstr "运行实例"
+
+msgid "Task name"
+msgstr "任务名称"
+
+msgid "Task started"
+msgstr "任务已启动"
+
+msgid "Task stop requested."
+msgstr "已请求停止任务。"
+
+msgid "Tasks removed"
+msgstr "已移除任务"
+
+msgid "Temporary members"
+msgstr "临时用户"
+
+msgid "Test image versions removed"
+msgstr "已移除测试镜像版本"
+
+msgid "The JSON body is invalid."
+msgstr "JSON 正文格式错误。"
+
+msgid "The JSON body must be an object."
+msgstr "JSON 正文必须是对象。"
+
+msgid "The database schema is incomplete. Restore a complete database before migration."
+msgstr "数据库结构不完整，请使用当前版本的完整数据库。"
+
+msgid "The end time changed. Submit a new extension request."
+msgstr "环境结束时间已更改，请重新申请延期。"
+
+msgid "The environment is being saved. Submit after the save completes."
+msgstr "这个环境正在保存，请稍后再提交。"
+
+msgid "The home volume is being deleted. Wait for deletion to finish."
+msgstr "个人卷正在删除，请等待完成。"
+
+msgid "The image is in use and cannot be deleted."
+msgstr "镜像仍在使用，无法删除。"
+
+msgid "The local node identity and connection are configured by the installer."
+msgstr "本机服务器的标识和连接设置由安装程序配置。"
+
+msgid "The operation failed. Check its status before retrying."
+msgstr "操作暂时无法完成，请稍后查询状态。"
+
+msgid "The parameter must be an integer."
+msgstr "参数必须是整数。"
+
+#, python-brace-format
+msgid "The parameter must be between {value_0} and {value_1}."
+msgstr "参数范围为 {value_0}–{value_1}。"
+
+msgid "The platform administrator account requires active administrator privileges."
+msgstr "平台管理员需要保持启用和管理权限。"
+
+msgid "The request body exceeds the size limit."
+msgstr "请求正文过大。"
+
+msgid "The request conflicts with an existing record."
+msgstr "请求与现有记录冲突。"
+
+msgid "The requested item is unavailable."
+msgstr "对象不存在或不可访问。"
+
+msgid "The source work volume is unavailable."
+msgstr "源环境的工作卷已回收或正在删除。"
+
+msgid "The user requires a group assignment."
+msgstr "用户尚未加入用户组。"
+
+msgid "The volume is in use. Stop its tasks and wait for resource release."
+msgstr "数据卷仍被任务或环境保存操作使用，请先停止任务并等待资源释放。"
+
+#, python-brace-format
+msgid "The working directory must be within /workspace or {value_0}."
+msgstr "运行路径必须位于 /workspace 或 {value_0}。"
+
+msgid "This Idempotency-Key was used with different parameters."
+msgstr "同一 Idempotency-Key 已用于不同参数。"
+
+msgid "This account is disabled."
+msgstr "账号已停用。"
+
+#, python-brace-format
+msgid "This environment variable is reserved: {value_0}"
+msgstr "不允许覆盖受保护环境变量：{value_0}"
+
+msgid "This extension request has already been reviewed."
+msgstr "这份延期申请已处理。"
+
+msgid "This member requires manual approval."
+msgstr "该成员需要人工审批。"
+
+msgid "This operation requires additional permissions."
+msgstr "无权执行此操作。"
+
+msgid "This public key is already registered."
+msgstr "此公钥已添加。"
+
+msgid "This request method is unavailable."
+msgstr "不支持此请求方法。"
+
+msgid "This username is already in use."
+msgstr "用户名已存在。"
+
+msgid "Token created."
+msgstr "令牌已生成。"
+
+msgid "Token deleted."
+msgstr "令牌已删除。"
+
+msgid "Token lifetime"
+msgstr "令牌有效期"
+
+msgid "Token names must contain at most 100 characters."
+msgstr "令牌名称须为 100 字以内的文本。"
+
+msgid "Total GPU compute %"
+msgstr "总算力 %"
+
+#, python-brace-format
+msgid "Total GPU compute exceeds your limit of {value_0}%."
+msgstr "GPU 总算力超过成员上限 {value_0}%。"
+
+msgid "Total GPU memory GiB"
+msgstr "总显存 GiB"
+
+#, python-brace-format
+msgid "Total GPU memory exceeds your limit of {value_0} GiB."
+msgstr "GPU 总显存超过成员上限 {value_0} GiB。"
+
+msgid "Total capacity GiB"
+msgstr "总容量 GiB"
+
+msgid "Type"
+msgstr "类型"
+
+msgid "Unknown fields: "
+msgstr "不支持的字段："
+
+msgid "Unknown receiver field."
+msgstr "不支持的接收信息字段。"
+
+msgid "Unknown resource."
+msgstr "资源项不可用。"
+
+msgid "Unlimited resources"
+msgstr "资源不限额"
+
+msgid "Unsupported language."
+msgstr "不支持的语言。"
+
+msgid "Update approval policy"
+msgstr "修改审批方式"
+
+msgid "Update base image"
+msgstr "更新基础镜像"
+
+msgid "Update environment SSH access"
+msgstr "更新容器 SSH 权限"
+
+msgid "Update group"
+msgstr "修改用户组"
+
+msgid "Update group quotas"
+msgstr "修改角色配额"
+
+msgid "Update member"
+msgstr "修改成员"
+
+msgid "Update notification settings"
+msgstr "修改微信推送设置"
+
+msgid "Update retention settings"
+msgstr "修改回收设置"
+
+msgid "Updated"
+msgstr "更新时间"
+
+msgid "Updating device inventory"
+msgstr "设备同步中"
+
+msgid "Use 1–32 letters, digits, underscores, hyphens, or dots, beginning with a letter or underscore. System account names are reserved."
+msgstr "用户名需为 1–32 位字母、数字、下划线、短横线或点，以字母或下划线开头，并避开系统账号名称。"
+
+msgid "Use NAME=value on each line."
+msgstr "每行填写 NAME=value。"
+
+msgid "Use an HTTPS Git URL with credentials supplied separately."
+msgstr "只允许无内嵌凭证的 HTTPS Git URL。"
+
+msgid "Use application/json for the request body."
+msgstr "请求正文请使用 application/json。"
+
+msgid "Used bytes"
+msgstr "已用字节"
+
+msgid "User"
+msgstr "用户"
+
+msgid "User groups"
+msgstr "用户组"
+
+msgid "Username"
+msgstr "用户名"
+
+msgid "Users and home volumes"
+msgstr "用户与个人卷"
+
+msgid "Validity"
+msgstr "有效期"
+
+msgid "Verified"
+msgstr "已验证"
+
+msgid "Version name"
+msgstr "版本名称"
+
+msgid "Volume deleted"
+msgstr "数据卷已删除"
+
+msgid "Volume deletion scheduled."
+msgstr "已安排删除数据卷。"
+
+msgid "Volume name"
+msgstr "卷名称"
+
+msgid "Volume type"
+msgstr "数据卷类型"
+
+msgid "Volumes"
+msgstr "数据卷"
+
+msgid "Volumes removed"
+msgstr "已移除数据卷"
+
+msgid "Wait for your current image build to finish."
+msgstr "请等待上一份镜像构建结束。"
+
+msgid "Waiting for delivery"
+msgstr "等待发送"
+
+msgid "Waiting for metrics"
+msgstr "等待采样"
+
+msgid "Waiting to save"
+msgstr "等待保存"
+
+msgid "Waiting to start"
+msgstr "等待启动"
+
+msgid "Work volume"
+msgstr "工作卷"
+
+msgid "Work volume GiB"
+msgstr "工作卷 GiB"
+
+msgid "Work volume expiring"
+msgstr "工作卷即将到期"
+
+msgid "Work volume expiry reminder"
+msgstr "工作卷到期提醒"
+
+msgid "Work volume quota is exhausted. Recycle retained volumes or ask an administrator to adjust the quota."
+msgstr "工作卷额度已用完。请删除不用的工作卷，或联系管理员增加额度。"
+
+msgid "Work volume retention (days)"
+msgstr "工作卷保留（天）"
+
+msgid "Working directory"
+msgstr "运行路径"
+
+msgid "Yes"
+msgstr "是"
+
+msgid "You can request extensions for your own environments."
+msgstr "只能为自己的环境申请延期。"
+
+msgid "You need permission to manage this image."
+msgstr "无权操作此镜像。"
+
+msgid "cores"
+msgstr "核"
+
+msgid "enabled must be a boolean."
+msgstr "enabled 必须是布尔值。"
+
+msgid "environment must map names to single-line strings."
+msgstr "environment 需为名称到单行字符串值的对象。"
+
+#, python-brace-format
+msgid "expires_in must be an integer from 0 to {value_0} seconds; 0 means no expiry."
+msgstr "expires_in 须为 0–{value_0} 的整数秒数，0 表示永久。"
+
+msgid "mode must be interactive or batch."
+msgstr "mode 需为 interactive 或 batch。"
+
+#, python-brace-format
+msgid "{value_0} GPU · {value_1} cores"
+msgstr "{value_0} GPU · {value_1} 核"
+
+#, python-brace-format
+msgid "{value_0} GPU · {value_1} cores · {value_2} GiB"
+msgstr "{value_0} GPU · {value_1} 核 · {value_2} GiB"
+
+#, python-brace-format
+msgid "{value_0} GPUs"
+msgstr "{value_0} 张"
+
+#, python-brace-format
+msgid "{value_0} days"
+msgstr "{value_0} 天"
+
+#, python-brace-format
+msgid "{value_0} exceeds the node capacity."
+msgstr "{value_0} 超出服务器可分配总量。"
+
+#, python-brace-format
+msgid "{value_0} exceeds your quota."
+msgstr "{value_0} 超出成员额度。"
+
+#, python-brace-format
+msgid "{value_0} seconds"
+msgstr "{value_0} 秒"
+
+msgid "Provide a valid access token."
+msgstr "请提供有效的访问令牌。"
+
+msgid "The request could not be processed."
+msgstr "无法处理此请求。"
+
+msgid "This HTTP method is unavailable for this operation."
+msgstr "此操作不支持该 HTTP 方法。"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "GPU {value_0} compute must be between 1% and 100%."
+msgstr "第 {value_0} 张 GPU 的算力必须在 1% 到 100% 之间。"
+
+msgid "Use 1–32 lowercase letters, digits, underscores, or hyphens, beginning with a letter or underscore. System account names are reserved."
+msgstr "使用 1–32 位小写字母、数字、下划线或连字符，以字母或下划线开头。系统账号名不可用。"
+
+msgid "Task canceled."
+msgstr "任务已取消。"
+
+msgid "The operation failed. Review the execution logs for details."
+msgstr "操作失败，请查看执行日志了解详情。"
+
+msgid "Cleaning up"
+msgstr "清理中"
+
+msgid "Enter a valid date and time."
+msgstr "请输入有效的日期和时间。"
+
+msgid "The resource request exceeds its limits or is unavailable."
+msgstr "请求的资源超出配额或暂不可用。"
+
+msgid "Volume capacity must be positive."
+msgstr "卷容量必须大于零。"
+
+msgid "The current password is incorrect."
+msgstr "当前密码不正确。"
+
+msgid "The new passwords do not match."
+msgstr "两次输入的新密码不一致。"
+
+msgid "Enter an HTTPS Git repository URL without embedded credentials."
+msgstr "请输入 HTTPS Git 仓库地址，请勿在地址中包含账号或密码。"
+
+msgid "Bandwidth must be zero or greater."
+msgstr "带宽必须大于或等于零。"
+
+msgid "Wait for the current image copy to finish before changing its sharing mode."
+msgstr "请等待当前镜像复制完成后再更改副本的共享方式。"
+
+msgid "Set a whole number."
+msgstr "请输入整数。"
+
+msgid "Statistics"
+msgstr "统计"
+
+msgid "Enter valid dates."
+msgstr "请输入有效日期。"
+
+msgid "The start date must be on or before the end date."
+msgstr "起始日期须早于或等于结束日期。"
+
+msgid "Unknown account"
+msgstr "未知账号"
+
+msgid "Unknown accelerator"
+msgstr "未知卡型"
+
+msgid "CPU usage"
+msgstr "CPU 使用率"
+
+msgid "CPU temperature"
+msgstr "CPU 温度"
+
+msgid "Memory usage"
+msgstr "内存使用率"
+
+msgid "Accelerator utilization"
+msgstr "加速设备利用率"
+
+msgid "Accelerator memory usage"
+msgstr "加速设备内存使用率"
+
+msgid "Accelerator temperature"
+msgstr "加速设备温度"
+
+msgid "Accelerator power"
+msgstr "加速设备功耗"
+
+msgid "Disk usage"
+msgstr "磁盘使用率"
+
+msgid "Network receive rate"
+msgstr "网络接收速率"
+
+msgid "Network transmit rate"
+msgstr "网络发送速率"
+
+#, python-format
+msgid "%(warning)s · Last successful write %(time)s"
+msgstr "%(warning)s · 最近成功写入 %(time)s"
+
+msgid "%(model)s (all devices)"
+msgstr "%(model)s（全部设备）"
+
+msgid "Choose a different end time after the start time and the current time."
+msgstr "新的结束时间须晚于开始时间和当前时间，并与原结束时间不同。"
+
+msgid "End time updated."
+msgstr "结束时间已更新。"
+
+msgid "Enter a reason for the time adjustment."
+msgstr "请填写调整时间的原因。"
+
+msgid "Extension superseded"
+msgstr "延期申请已失效"
+
+msgid "Previous end time"
+msgstr "原结束时间"
+
+msgid "Superseded by a time adjustment"
+msgstr "因时间调整已失效"
+
+msgid "Choose an end time earlier than the current end time."
+msgstr "请选择早于原结束时间的新结束时间。"
+
+msgid "Administrators"
+msgstr "管理员"
+
+msgid "All active users"
+msgstr "全体活跃用户"
+
+msgid "Reminder settings"
+msgstr "提醒设置"
+
+msgid "Bottom-right reminder"
+msgstr "右下角提醒"
+
+msgid "Cancel remaining delivery"
+msgstr "取消尚未发送的通知"
+
+msgid "Choose a time in the future."
+msgstr "请选择未来的时间。"
+
+msgid "Choose how to show the notification."
+msgstr "请选择通知的显示方式。"
+
+msgid "Choose who will receive the notification."
+msgstr "请选择接收人。"
+
+msgid "Enter a duration between 3 and 60 seconds."
+msgstr "请输入 3 到 60 秒。"
+
+msgid "Enter a path within this panel, starting with /."
+msgstr "请输入以 / 开头的面板内链接。"
+
+msgid "Enter a title and message within the length limits."
+msgstr "请填写标题和正文，并检查字数是否超出限制。"
+
+msgid "Events shown in the panel"
+msgstr "面板里显示的通知"
+
+msgid "In-app"
+msgstr "站内"
+
+msgid "In-app notifications are unavailable."
+msgstr "站内通知暂未启用。"
+
+msgid "Inbox only"
+msgstr "仅在通知中心显示"
+
+msgid "Notification queued."
+msgstr "通知已安排发送。"
+
+msgid "Notification withdrawn"
+msgstr "通知已撤回"
+
+msgid "Notification withdrawn."
+msgstr "通知已撤回。"
+
+msgid "One user"
+msgstr "单个用户"
+
+msgid "Tenon notification"
+msgstr "榫卯通知"
+
+msgid "Recipients"
+msgstr "接收人"
+
+msgid "Remaining delivery canceled."
+msgstr "已取消尚未发送的通知。"
+
+msgid "Send notification"
+msgstr "发通知"
+
+msgid "Sending history"
+msgstr "发送记录"
+
+msgid "Skipped"
+msgstr "已跳过"
+
+msgid "Reload the page and try sending again."
+msgstr "请刷新页面后重新发送。"
+
+msgid "There are no active users in this selection."
+msgstr "这个范围内没有活跃用户。"
+
+msgid "This notification can no longer be changed."
+msgstr "这条通知的状态已变更，请查看发送记录。"
+
+msgid "Top banner"
+msgstr "顶部横幅"
+
+msgid "Until %(time)s"
+msgstr "截止时间 %(time)s"
+
+msgid "User group"
+msgstr "用户组"
+
+msgid "WeChat"
+msgstr "微信"
+
+msgid "Withdraw notification"
+msgstr "撤回通知"
+
+msgid "Withdrawn"
+msgstr "已撤回"
+
+msgid "An extension is awaiting review. Check the task for the decision."
+msgstr "已有延期申请待审批。请在任务详情中查看审批结果。"
+
+msgid "Applying"
+msgstr "正在应用"
+
+msgid "Batch job"
+msgstr "批处理任务"
+
+msgid "Batch job duration reminder"
+msgstr "批处理任务运行时长提醒"
+
+msgid "Batch job still running"
+msgstr "批处理任务仍在运行"
+
+msgid "Batch jobs"
+msgstr "批处理任务"
+
+msgid "Change dev environment end time"
+msgstr "调整开发环境结束时间"
+
+msgid "Check the connection module and its settings."
+msgstr "请检查连接模块及其设置。"
+
+msgid "Choose a destination server different from the source."
+msgstr "请选择其他服务器作为目标服务器。"
+
+msgid "Choose a size for both the home volume and the work volume."
+msgstr "请设置个人卷和工作卷的容量。"
+
+msgid "Choose an image that supports the selected server's architecture."
+msgstr "请选择与服务器架构匹配的镜像。"
+
+msgid "Deadline: %(time)s"
+msgstr "截止时间：%(time)s"
+
+msgid "Destination server"
+msgstr "目标服务器"
+
+msgid "Dev environment"
+msgstr "开发环境"
+
+msgid "Dev environment ending soon"
+msgstr "开发环境即将结束"
+
+msgid "Dev environment saved as an image"
+msgstr "开发环境已保存为镜像"
+
+msgid "Enter a path relative to the shared datasets folder."
+msgstr "请输入相对于共享数据集根目录的路径。"
+
+msgid "Enter a resource amount within the limits shown for this server."
+msgstr "请输入此服务器允许范围内的资源数量。"
+
+msgid "Enter a whole number of GiB greater than zero for each volume."
+msgstr "每个卷的容量须为大于零的整数，单位为 GiB。"
+
+msgid "Extend dev environment"
+msgstr "延长开发环境使用时间"
+
+msgid "Image"
+msgstr "镜像"
+
+msgid "Image version identifier"
+msgstr "镜像版本标识"
+
+msgid "Keep the registered server name when editing its settings."
+msgstr "修改设置时请使用服务器注册时的名称。"
+
+msgid "Latest readings"
+msgstr "最新读数"
+
+msgid "Live load"
+msgstr "实时负载"
+
+msgid "Metrics history could not be saved. Check available disk space and write access."
+msgstr "历史记录保存失败。请检查可用磁盘空间和写入权限。"
+
+msgid "Metrics history for this selection begins at %(time)s."
+msgstr "所选指标的历史记录始于 %(time)s。"
+
+msgid "Metrics history is paused. Free disk space to resume recording."
+msgstr "磁盘空间不足，历史记录已暂停。请释放磁盘空间以继续记录。"
+
+msgid "New dev environment"
+msgstr "新建开发环境"
+
+msgid "No servers are configured. Ask an administrator to add one."
+msgstr "尚未配置服务器，请联系管理员添加。"
+
+msgid "Only active dev environments can be extended. Check the task status."
+msgstr "仅可为使用中的开发环境延期。请查看任务状态。"
+
+msgid "Open the task to check its approval status and scheduled time."
+msgstr "请打开任务查看审批状态和计划开始时间。"
+
+msgid "Preparing"
+msgstr "准备中"
+
+msgid "Resource readings"
+msgstr "资源读数"
+
+msgid "Retention settings saved. They apply when tasks end and temporary images enter their retention period."
+msgstr "保留设置已保存。任务结束或临时镜像开始保留时，将采用新设置。"
+
+msgid "SSH connection denied"
+msgstr "SSH 连接被拒绝"
+
+msgid "SSH connection opened"
+msgstr "SSH 已连接"
+
+msgid "Save dev environment as an image"
+msgstr "将开发环境保存为镜像"
+
+msgid "Select a registered server or enter connection settings for a new one."
+msgstr "请选择已注册的服务器，或填写新服务器的连接设置。"
+
+msgid "Select a valid server."
+msgstr "请选择有效的服务器。"
+
+msgid "Select an available account and server."
+msgstr "请选择可用的账号和服务器。"
+
+msgid "Select one of your running dev environments."
+msgstr "请选择自己运行中的开发环境。"
+
+msgid "Select the server that holds the source dev environment, image, and work volume."
+msgstr "请选择源开发环境、镜像和工作卷所在的服务器。"
+
+msgid "Server"
+msgstr "服务器"
+
+msgid "Server added"
+msgstr "已添加服务器"
+
+msgid "Server name"
+msgstr "服务器名称"
+
+msgid "Server offline"
+msgstr "服务器已离线"
+
+msgid "Server settings saved. Check the connection status when the server next reports."
+msgstr "服务器设置已保存。服务器下次上报状态后，可查看连接结果。"
+
+msgid "Server settings updated"
+msgstr "已更新服务器设置"
+
+msgid "Servers"
+msgstr "服务器"
+
+msgid "Shared datasets"
+msgstr "共享数据集"
+
+msgid "Sign in or provide a valid access token."
+msgstr "请登录或提供有效的访问令牌。"
+
+msgid "Some readings are missing from metrics history. Check server connectivity and available disk space."
+msgstr "历史记录中缺少部分读数。请检查服务器连接和磁盘空间。"
+
+msgid "Source dev environment"
+msgstr "源开发环境"
+
+msgid "Source server"
+msgstr "源服务器"
+
+msgid "Specify how much of this resource each device needs."
+msgstr "请填写每台设备需要的资源数量。"
+
+msgid "Stop the running tasks before changing the server connection."
+msgstr "请先停止运行中的任务，再修改服务器连接。"
+
+msgid "Storage reserve (%)"
+msgstr "预留存储空间（%）"
+
+msgid "Synchronization requested"
+msgstr "已申请同步"
+
+msgid "Task request approved"
+msgstr "任务申请已通过"
+
+msgid "Task request declined"
+msgstr "任务申请未通过"
+
+msgid "Task request submitted"
+msgstr "任务申请已提交"
+
+msgid "Temporary image"
+msgstr "临时镜像"
+
+msgid "The amount per device exceeds your quota. Reduce it or ask an administrator for a higher limit."
+msgstr "每台设备的申请量超过额度。请减少申请量，或联系管理员提高上限。"
+
+msgid "The batch job has reached the reminder time and is still using resources. Check its progress and stop it if it has finished its work."
+msgstr "批处理任务已达到提醒时长，仍在使用资源。请检查进度，若所需工作已完成，可停止任务。"
+
+msgid "The build did not produce a usable image. Check the build log, correct the error, and submit the build again."
+msgstr "本次构建未生成可用镜像。请查看构建日志，修正错误后重新构建。"
+
+msgid "The build finished without an image. Check the build log before retrying."
+msgstr "构建结束，但未生成镜像。请查看构建日志后重试。"
+
+msgid "The copy failed. Check the source and destination servers, then retry synchronization."
+msgstr "复制失败。请检查源服务器和目标服务器后重新同步。"
+
+msgid "The copy is available on the destination server. Open the destination to check the copied data."
+msgstr "副本已在目标服务器上可用。请打开目标服务器查看复制的内容。"
+
+msgid "The copy needs more space than requested. Check the image size and available space before retrying."
+msgstr "镜像副本超过预留空间。请检查镜像大小和可用空间后重试。"
+
+msgid "The current end time still applies. Check the task for the decision."
+msgstr "开发环境仍按当前时间结束。请在任务详情中查看审批结果。"
+
+msgid "The current end time still applies. Review the decision and save your work before the environment stops."
+msgstr "开发环境仍按当前时间结束。请查看审批意见，并在结束前保存工作。"
+
+msgid "The destination server is checking the copy. Check synchronization progress again shortly."
+msgstr "目标服务器正在确认镜像副本。请稍后查看同步进度。"
+
+msgid "The dev environment can run longer. Check the new end time in the task details."
+msgstr "开发环境的使用时间已延长。请在任务详情中查看新的结束时间。"
+
+msgid "The dev environment will stop at its scheduled end time. Save your work or request more time before then."
+msgstr "开发环境将在预定时间停止。请提前保存工作，或申请延期。"
+
+msgid "The end time can only change while the dev environment is active. Check the task status."
+msgstr "仅可调整使用中开发环境的结束时间。请查看任务状态。"
+
+msgid "The image has not been verified. Select a verified image and try again."
+msgstr "该镜像尚未通过验证。请选择已验证的镜像后重试。"
+
+msgid "The image is available. Select it when creating a dev environment or batch job."
+msgstr "镜像已可用。创建开发环境或批处理任务时可以选择该镜像。"
+
+msgid "The request exceeds this server's capacity. Reduce the amount or select a larger server."
+msgstr "申请量超过此服务器的容量。请减少申请量，或选择容量更大的服务器。"
+
+msgid "The request was approved. Open the task to check when it starts."
+msgstr "申请已通过。请打开任务查看开始时间。"
+
+msgid "The saved image is available. Select it to start another dev environment or batch job."
+msgstr "镜像已保存。创建新的开发环境或批处理任务时可以选择该镜像。"
+
+msgid "The security check failed. Refresh the page and try again."
+msgstr "安全校验失败。请刷新页面后重试。"
+
+msgid "The server configuration is invalid. Check its address, architecture, and connection settings."
+msgstr "服务器配置无效。请检查服务器地址、架构和连接设置。"
+
+msgid "The server has not confirmed the time change. Check the task end time before trying again."
+msgstr "服务器尚未确认时间变更。请先查看任务结束时间，再决定是否重试。"
+
+msgid "The server stopped reporting. Task status may be out of date. Check again when the server reconnects."
+msgstr "服务器已断开连接，任务状态可能尚未更新。请在服务器恢复连接后再次查看。"
+
+msgid "The task has stopped. Open its details to check the final status and results."
+msgstr "任务已停止。请打开任务详情查看最终状态和运行结果。"
+
+msgid "The task is running. Open its details to see connection information or check progress."
+msgstr "任务已启动。请打开任务详情查看连接信息或运行进度。"
+
+msgid "The task will not start. Review the decision before submitting a new request."
+msgstr "任务不会启动。请查看审批意见，修改后重新提交。"
+
+msgid "The total differs from the sum of the device requests. Check the amount on each device."
+msgstr "申请总量与各设备申请量之和不符。请核对每台设备的申请量。"
+
+msgid "The work volume is nearing the end of its retention period. Copy any files you need before deletion."
+msgstr "工作卷即将超过保留期限。请在删除前备份需要的文件。"
+
+msgid "There is too little image space left. Delete unused images or ask an administrator to increase the quota."
+msgstr "镜像额度不足。请删除不用的镜像，或联系管理员提高额度。"
+
+msgid "There is too little space for the home volume on this server. Ask an administrator to free space."
+msgstr "此服务器没有足够空间分配个人卷。请联系管理员释放空间。"
+
+msgid "There is too little storage for this volume. Request a smaller volume or select another server."
+msgstr "存储空间不足。请减小卷容量，或选择其他服务器。"
+
+msgid "This dev environment has reached its extension limit. Save your work before the end time."
+msgstr "此开发环境的延期次数已用完。请在结束前保存工作。"
+
+msgid "This image cannot run on the destination server. Choose a server with a matching architecture."
+msgstr "此镜像无法在目标服务器上运行。请选择架构匹配的服务器。"
+
+msgid "This image is unavailable. Choose another image from the catalog."
+msgstr "此镜像不可用。请从列表中选择其他镜像。"
+
+msgid "This request exceeds your available quota. Request less or ask an administrator to increase your quota."
+msgstr "本次申请超过可用额度。请减少申请量，或联系管理员提高额度。"
+
+msgid "This resource is unavailable on the selected server. Choose an available resource or another server."
+msgstr "所选服务器不提供此资源。请选择可用资源或其他服务器。"
+
+msgid "This server cannot build images right now. Select an available build server."
+msgstr "此服务器当前无法构建镜像。请选择可用于构建的服务器。"
+
+msgid "This server does not offer this feature. Choose a server that supports it."
+msgstr "此服务器不提供这项功能。请选择支持该功能的服务器。"
+
+msgid "This server is closed to new requests. Select another server or try again later."
+msgstr "此服务器暂停接受新申请。请选择其他服务器，或稍后重试。"
+
+msgid "This server is offline. Choose another server or wait for it to reconnect."
+msgstr "此服务器已离线。请选择其他服务器，或等待恢复连接。"
+
+msgid "This server is unavailable. Select another server or try again later."
+msgstr "服务器暂不可用。请选择其他服务器，或稍后重试。"
+
+msgid "This server name is in use. Choose another name."
+msgstr "服务器名称已被使用，请选择其他名称。"
+
+msgid "Time extension approved"
+msgstr "延期申请已通过"
+
+msgid "Time extension declined"
+msgstr "延期申请未通过"
+
+msgid "Time extension requested"
+msgstr "延期申请已提交"
+
+msgid "Transferring"
+msgstr "传输中"
+
+msgid "Unknown server"
+msgstr "未知服务器"
+
+msgid "Use the home volume size assigned to your account. Ask an administrator if you need more space."
+msgstr "请使用账号分配的个人卷容量。如需更多空间，请联系管理员。"
+
+msgid "Wait for the server's tasks to release their resources before changing the connection."
+msgstr "请等待服务器上的任务释放资源，再修改连接。"
+
+msgid "Work volume deleted"
+msgstr "工作卷已删除"
+
+msgid "Work volume scheduled for deletion"
+msgstr "工作卷即将删除"
+
+msgid "Your account has no quota for this resource. Ask an administrator to assign one."
+msgstr "账号尚未分配此项资源额度，请联系管理员分配。"
+
+msgid "Enter a key name."
+msgstr "请输入密钥名称。"
+
+msgid "Enter a value within the allowed range."
+msgstr "请输入允许范围内的值。"
+
+msgid "GPU allocations"
+msgstr "GPU 分配详情"
+
+msgid "GPU memory"
+msgstr "显存"
+
+msgid "Select a connection module."
+msgstr "请选择连接模块。"
+
+msgid "Select a group for these members."
+msgstr "请为这些成员选择用户组。"
+
+msgid "Select valid notification events."
+msgstr "请选择有效的通知事件。"
+
+msgid "Settings saved."
+msgstr "设置已保存。"
+
+msgid "Synchronization"
+msgstr "同步"
+
+msgid "Requested by user"
+msgstr "用户主动停止"
+
+msgid "Approved automatically by policy"
+msgstr "按审批方式自动通过"
+
+msgid "Stopped after saving environment"
+msgstr "保存环境后停止"
+
+msgid "Extension limit"
+msgstr "延期次数上限"
+
+msgid "Volume location"
+msgstr "存储位置"
+
+msgid "Previous owner"
+msgstr "原所属用户"
+
+msgid "Source task"
+msgstr "源任务"
+
+msgid "Title"
+msgstr "标题"

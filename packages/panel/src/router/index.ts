@@ -1,7 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { useLocaleStore } from "@/stores/locale";
-import { i18n } from "@/i18n";
 
 declare module "vue-router" {
   interface RouteMeta {
@@ -207,12 +206,6 @@ router.beforeEach(async (to) => {
   }
 
   return true;
-});
-
-router.afterEach((to) => {
-  const appName = i18n.global.t("app.name");
-  const titleKey = to.meta.titleKey;
-  document.title = titleKey ? `${i18n.global.t(titleKey)} — ${appName}` : appName;
 });
 
 export default router;

@@ -4,12 +4,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpu_platform_contracts.handoffs import VolumeRequest
-from gpu_platform_contracts.assessment import ResourceIntent
-from gpu_platform_contracts.module import ModuleContext, SlotPending
-from gpu_platform_contracts.testing import StorageContract
-from gpu_platform_contracts.testing.helpers import await_result
-from gpu_platform_storage_rawfile.module import COPY_SCRIPT, Module
+from tenon_contracts.handoffs import VolumeRequest
+from tenon_contracts.assessment import ResourceIntent
+from tenon_contracts.module import ModuleContext, SlotPending
+from tenon_contracts.testing import StorageContract
+from tenon_contracts.testing.helpers import await_result
+from tenon_storage_rawfile.module import COPY_SCRIPT, Module
 
 
 def test_pool_configuration_rejects_invalid_capacity_and_paths():
@@ -152,7 +152,7 @@ def test_storage_usage_waits_for_physical_volume_cleanup(storage):
 def test_capacity_assessment_accounts_for_quota_without_creating_volumes(storage, monkeypatch):
     module, backend = storage
     module.context.options["pools"] = [{"name": "disk-fixture", "path": "/fixture", "storage_class": "data", "buffer_percent": 10}]
-    monkeypatch.setattr("gpu_platform_storage_rawfile.module.os.statvfs", lambda path: SimpleNamespace(
+    monkeypatch.setattr("tenon_storage_rawfile.module.os.statvfs", lambda path: SimpleNamespace(
         f_blocks=100, f_bavail=100, f_frsize=2**30))
     original = module.create("owner", VolumeRequest(id="home", kind="home", mount_path="/home/owner", size_gib=40))
     intent = ResourceIntent(owner="owner", volumes=[
@@ -172,7 +172,7 @@ def test_reported_capacity_excludes_disk_buffer_and_unavailable_space(storage, m
     module, _ = storage
     module.context.options["pools"] = [{"name": "disk-fixture", "path": "/fixture", "storage_class": "data", "buffer_percent": 10}]
     stats = SimpleNamespace(f_blocks=100, f_bavail=100, f_frsize=2**30)
-    monkeypatch.setattr("gpu_platform_storage_rawfile.module.os.statvfs", lambda path: stats)
+    monkeypatch.setattr("tenon_storage_rawfile.module.os.statvfs", lambda path: stats)
     module.create("owner", VolumeRequest(id="home", kind="home", mount_path="/home/owner", size_gib=40))
     assert module.resources().total["storage"] == 90
     stats.f_bavail = 20

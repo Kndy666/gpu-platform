@@ -1,9 +1,9 @@
 import pytest
 from django.contrib.auth import get_user_model
 from django.test import Client
-from gpu_platform_contracts.slots.auth import Identity
-from gpu_platform_control.core.accounts.backend import resolve_identity
-from gpu_platform_control.core.accounts.models import ExternalIdentity
+from tenon_contracts.slots.auth import Identity
+from tenon_control.core.accounts.backend import resolve_identity
+from tenon_control.core.accounts.models import ExternalIdentity
 
 pytestmark = pytest.mark.django_db
 
@@ -45,7 +45,7 @@ def test_language_preference_round_trips_through_the_account_api():
 
 
 def test_external_names_are_safe_environment_identities():
-    from gpu_platform_contracts.environment import EnvironmentIdentity
+    from tenon_contracts.environment import EnvironmentIdentity
     identity = Identity(provider='campus', subject='person-43', username='Student.Name@example.org')
     user = resolve_identity(identity)
     environment = EnvironmentIdentity(username=user.username, uid=user.profile.uid, gid=user.profile.gid)
@@ -57,7 +57,7 @@ def test_external_names_are_safe_environment_identities():
 def test_api_explicit_language_ignores_browser_language_cookie():
     from django.test import RequestFactory
     from django.contrib.auth.models import AnonymousUser
-    from gpu_platform_control.core.accounts.middleware import UserLocaleMiddleware
+    from tenon_control.core.accounts.middleware import UserLocaleMiddleware
     request = RequestFactory().get('/api/v1/resources', HTTP_ACCEPT_LANGUAGE='en')
     request.COOKIES['django_language'] = 'zh-hans'
     request.user = AnonymousUser()

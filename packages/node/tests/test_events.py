@@ -1,8 +1,8 @@
 import pytest
 
-from gpu_platform_contracts.module import Module, ModuleContext, ModuleDescriptor
-from gpu_platform_contracts.texts import LocalizedText
-from gpu_platform_node.events import Events
+from tenon_contracts.module import Module, ModuleContext, ModuleDescriptor
+from tenon_contracts.texts import LocalizedText
+from tenon_node.events import Events
 
 
 def test_module_events_survive_restart_until_explicit_acknowledgement(tmp_path):

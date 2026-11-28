@@ -1,5 +1,5 @@
 from unittest import TestCase
-from gpu_platform_gpu_nvidia_mps.allocation import (
+from tenon_gpu_nvidia_mps.allocation import (
     MIB_IN_GIB,
     choose_devices,
     sm_count,

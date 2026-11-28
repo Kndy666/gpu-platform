@@ -6,14 +6,14 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from gpu_platform_control.core.quotas.models import RegisteredResource, NodeResource, ResourceQuota
-from gpu_platform_control.core.approvals import request_extension, review_extension
-from gpu_platform_control.core.nodes.models import ComputeNode, StoragePool
-from gpu_platform_control.core.retention.models import ImageArtifact, VolumeAllocation
-from gpu_platform_control.core.requests.models import ResourceRequest
-from gpu_platform_control.core.accounts.models import SSHKey
-from gpu_platform_control.core.tasks.models import Workspace
-from gpu_platform_control.core.services import approve, request_stop, validate_request
+from tenon_control.core.quotas.models import RegisteredResource, NodeResource, ResourceQuota
+from tenon_control.core.approvals import request_extension, review_extension
+from tenon_control.core.nodes.models import ComputeNode, StoragePool
+from tenon_control.core.retention.models import ImageArtifact, VolumeAllocation
+from tenon_control.core.requests.models import ResourceRequest
+from tenon_control.core.accounts.models import SSHKey
+from tenon_control.core.tasks.models import Workspace
+from tenon_control.core.services import approve, request_stop, validate_request
 
 pytestmark = pytest.mark.django_db
 
@@ -92,7 +92,7 @@ def test_extension_commits_only_after_node_confirmation(application):
     approve(request.pk, actor)
     Workspace.objects.filter(request=request).update(dispatch_started_at=timezone.now(), expire_at=request.ends_at)
     extension = request_extension(request.pk, owner, request.ends_at + timedelta(hours=1), "More runtime")
-    with patch("gpu_platform_control.slots.gateway.Gateway") as gateway:
+    with patch("tenon_control.slots.gateway.Gateway") as gateway:
         gateway.return_value.request.side_effect = ConnectionError()
         with pytest.raises(ValidationError):
             review_extension(extension.pk, actor, "approve")
@@ -134,7 +134,7 @@ def test_batch_input_cannot_change_environment_identity(application, change):
 
 @pytest.mark.parametrize("scope, allowed", [("node", True), ("cluster", False)])
 def test_image_accounting_follows_the_registered_scope(application, scope, allowed):
-    from gpu_platform_control.core.quotas.accounting import check_image_quota
+    from tenon_control.core.quotas.accounting import check_image_quota
     _, owner, _, request, _ = application
     resource = RegisteredResource.objects.create(key="images", unit="GiB", label={"en": "Images"},
         accounting="image", scope=scope)
@@ -161,7 +161,7 @@ def test_work_volume_limit_applies_to_each_container(application):
 
 
 def test_home_capacity_is_set_once_on_the_member(application):
-    from gpu_platform_control.core.services import resize_home
+    from tenon_control.core.services import resize_home
     actor, owner, _, _, _ = application
     ResourceQuota.objects.filter(resource_id="home_storage").delete()
     resize_home(owner, 150, actor)
@@ -173,7 +173,7 @@ def test_home_capacity_is_set_once_on_the_member(application):
 
 
 def test_home_expansion_checks_each_physical_pool_atomically(application):
-    from gpu_platform_control.core.services import resize_home
+    from tenon_control.core.services import resize_home
     actor, owner, _, request, pool = application
     ResourceQuota.objects.filter(resource_id="home_storage").delete()
     other = ComputeNode.objects.create(name="other")

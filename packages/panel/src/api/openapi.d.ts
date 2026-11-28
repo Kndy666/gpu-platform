@@ -2531,6 +2531,7 @@ export interface components {
             gpu_available?: number | null;
             /** Storage Tib */
             storage_tib?: number | null;
+            system_disk?: components["schemas"]["StorageDiskData"] | null;
         };
         /** ResourcesResponse */
         ResourcesResponse: {
@@ -2551,6 +2552,40 @@ export interface components {
             request_capacity?: components["schemas"]["RequestCapacity"] | null;
         } & {
             [key: string]: unknown;
+        };
+        /** StorageDiskData */
+        StorageDiskData: {
+            /** Id */
+            id: number | string;
+            /** Node Id */
+            node_id: number;
+            /** Node Name */
+            node_name: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "system" | "data";
+            /** Mount Path */
+            mount_path: "/" | null;
+            /** Capacity Gib */
+            capacity_gib: number;
+            /** Free Gib */
+            free_gib: number;
+            /** Used Gib */
+            used_gib: number;
+            /** Available Gib */
+            available_gib: number;
+            /** Reserved Gib */
+            reserved_gib: number;
+            /** Percent */
+            percent: number;
+            /** Healthy */
+            healthy: boolean;
+            /** Observed At */
+            observed_at: string | null;
         };
         /** GPUInventoryResponse */
         GPUInventoryResponse: {
@@ -3827,6 +3862,108 @@ export interface components {
         GroupDelete: {
             /** Destination */
             destination?: number | null;
+        };
+        /** StorageQuery */
+        StorageQuery: {
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Page Size
+             * @default 20
+             */
+            page_size: number;
+            /** Node */
+            node?: number | null;
+            /**
+             * System Page
+             * @default 1
+             */
+            system_page: number;
+        };
+        /** Envelope[StorageData] */
+        Envelope_StorageData_: {
+            data: components["schemas"]["StorageData"];
+        };
+        /** Page[SystemVolumeData] */
+        Page_SystemVolumeData_: {
+            /** Items */
+            items: components["schemas"]["SystemVolumeData"][];
+            /** Count */
+            count: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Next Page */
+            next_page: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** StorageData */
+        StorageData: {
+            /** Pools */
+            pools: components["schemas"]["StorageDiskData"][];
+            volumes: components["schemas"]["Page_VolumeData_"];
+            system_volumes: components["schemas"]["Page_SystemVolumeData_"];
+        };
+        /** SystemVolumeData */
+        SystemVolumeData: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "system";
+            /** User Id */
+            user_id: number;
+            /** Username */
+            username: string;
+            /** Node Id */
+            node_id: number;
+            /** Node Name */
+            node_name: string;
+            /** Pool Id */
+            pool_id: string;
+            /** Pool Name */
+            pool_name: string;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Request Name */
+            request_name: string;
+            /** Size Gib */
+            size_gib: number;
+            /** Used Bytes */
+            used_bytes: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "reserved" | "running" | "stopping";
+            /**
+             * Busy
+             * @constant
+             */
+            busy: true;
+            /**
+             * Managed By
+             * @constant
+             */
+            managed_by: "task";
+            /**
+             * Can Delete
+             * @constant
+             */
+            can_delete: false;
         };
         /** AuditQuery */
         AuditQuery: {
@@ -15816,6 +15953,7 @@ export interface operations {
                 page?: number;
                 page_size?: number;
                 node?: number | null;
+                system_page?: number;
             };
             header?: never;
             path?: never;
@@ -15829,7 +15967,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Response"];
+                    "application/json": components["schemas"]["Envelope_StorageData_"];
                 };
             };
             /** @description Created */
@@ -15838,7 +15976,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Response"];
+                    "application/json": components["schemas"]["Envelope_StorageData_"];
                 };
             };
             /** @description Accepted */
@@ -15847,7 +15985,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Response"];
+                    "application/json": components["schemas"]["Envelope_StorageData_"];
                 };
             };
             /** @description No Content */
@@ -15856,7 +15994,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Response"];
+                    "application/json": components["schemas"]["Envelope_StorageData_"];
                 };
             };
             /** @description Bad Request */

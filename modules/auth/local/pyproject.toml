@@ -3,13 +3,13 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "gpu-platform-auth-local"
+name = "tenon-auth-local"
 version = "0.4.0"
 requires-python = ">=3.10"
-dependencies = ["gpu-platform-contracts==0.4.0", "Django>=5.2,<5.3"]
+dependencies = ["tenon-contracts==0.4.0", "Django>=5.2,<5.3"]
 
-[project.entry-points."gpu_platform.slots.auth"]
-"local" = "gpu_platform_auth_local.module:Module"
+[project.entry-points."tenon.slots.auth"]
+"local" = "tenon_auth_local.module:Module"
 
 [tool.setuptools.packages.find]
 where = ["src"]

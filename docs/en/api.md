@@ -12,8 +12,8 @@ The HTTP API at `/api/v1` enforces the same accounts, quotas, permissions, and a
 Check your account and permissions with a Bearer token:
 
 ```bash
-curl -H "Authorization: Bearer $GPU_PLATFORM_TOKEN" \
-  "$GPU_PLATFORM_URL/api/v1/me"
+curl -H "Authorization: Bearer $TENON_TOKEN" \
+  "$TENON_URL/api/v1/me"
 ```
 
 Read `/me.permissions`, `/me.effective_limits`, and `/nodes` to discover available servers. `/resources`, `/gpus`, and `/images?available=true` accept `?node=ID`.
@@ -68,12 +68,12 @@ Owners and staff can request deletion of an idle private permanent image with a 
 
 ## Agent skill
 
-Download `/api/v1/skill.zip` or use [skills/gpu-platform](../../skills/gpu-platform). Its Python standard-library client handles Bearer auth, idempotency keys, and waiting for task readiness:
+Download `/api/v1/skill.zip` or use [skills/tenon](../../skills/tenon). Its Python standard-library client handles Bearer auth, idempotency keys, and waiting for task readiness:
 
 ```bash
-python3 skills/gpu-platform/scripts/client.py request GET /api/v1/me
-python3 skills/gpu-platform/scripts/client.py request POST /api/v1/tasks --json @request.json
-python3 skills/gpu-platform/scripts/client.py wait TASK_UUID --timeout 300
+python3 skills/tenon/scripts/client.py request GET /api/v1/me
+python3 skills/tenon/scripts/client.py request POST /api/v1/tasks --json @request.json
+python3 skills/tenon/scripts/client.py wait TASK_UUID --timeout 300
 ```
 
-See [skills/gpu-platform/references/api.md](../../skills/gpu-platform/references/api.md) for the complete operation reference.
+See [skills/tenon/references/api.md](../../skills/tenon/references/api.md) for the complete operation reference.

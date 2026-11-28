@@ -2,10 +2,10 @@ from unittest.mock import Mock
 
 import pytest
 
-from gpu_platform_contracts.module import ModuleContext
-from gpu_platform_contracts.texts import Message
-from gpu_platform_contracts.testing import NotifyContract
-from gpu_platform_notify_pushplus.module import Module
+from tenon_contracts.module import ModuleContext
+from tenon_contracts.texts import Message
+from tenon_contracts.testing import NotifyContract
+from tenon_notify_pushplus.module import Module
 
 
 @pytest.fixture

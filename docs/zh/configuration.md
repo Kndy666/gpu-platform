@@ -33,14 +33,14 @@ hosts:
 ## 存储池与镜像池
 
 - **存储池**：在 `defaults.slots.storage.options.pools`（或单机覆盖项）中配置已挂载的数据盘目录，用于存放用户个人卷与工作卷。将相同目录写入 `slots.metrics.options.pools` 即可在**实时负载**中监控磁盘占用。
-- **镜像池**：在 `hosts.<node>.slots.registry.options.pools` 中指定本地镜像池名称和独立挂载点上的绝对路径（例如 `/data3/platform/images`）。Zot 直接绑定每个镜像池配置的目录根路径，不再额外嵌套 `images/` 子目录。
+- **镜像池**：在 `hosts.<node>.slots.registry.options.pools` 中指定本地镜像池名称和独立挂载点上的绝对路径（例如 `/data3/tenon/images`）。Zot 直接绑定每个镜像池配置的目录根路径，不再额外嵌套 `images/` 子目录。
   - `pools` 中的第一项作为默认镜像池，Zot 根路由直接对应其配置目录。该池同时存放原有镜像与分配至此的新镜像，并保留原有拉取地址。
   - 其余各池同样将镜像数据直接存放在各自配置的目录中，并通过 `/pool-<name>` 路径路由。新镜像会自动选择剩余空间充足且该用户镜像占比最低的镜像池。已分配镜像的池名称与挂载点请保持稳定。
 
 ## 镜像仓库网络与默认环境模板
 
 - **镜像仓库网络**：Zot 默认监听 `https://127.0.0.1:5000`，BuildKit 使用内部 `registry:<port>` 镜像源与同一套凭据和 CA。如需自定义监听地址请设置 `publish_address`；自定义构建网络使用 `build_mirrors`；外部仓库 CA 配置在运行时 `registry_trust`（相对路径基于 `cluster.state_directory` 解析）。
-- **默认环境模板**：`parameters.bootstrap_recipe` 指定控制服务可读的 Dockerfile 路径，`parameters.bootstrap_context` 指定构建上下文（如 `trusted:environment`）。控制与节点合布的主机会自动发布内置模板；独立控制主机需提供可读路径。可运行 `python -m gpu_platform_control.manage bootstrap_workspace` 手动触发构建。
+- **默认环境模板**：`parameters.bootstrap_recipe` 指定控制服务可读的 Dockerfile 路径，`parameters.bootstrap_context` 指定构建上下文（如 `trusted:environment`）。控制与节点合布的主机会自动发布内置模板；独立控制主机需提供可读路径。可运行 `python -m tenon_control.manage bootstrap_workspace` 手动触发构建。
 
 ## 缓存上限与自动清理
 

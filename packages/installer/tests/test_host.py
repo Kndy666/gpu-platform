@@ -1,7 +1,7 @@
 import json
 from types import SimpleNamespace
 
-from gpu_platform_installer.host.system import HostContext, configure_firewall
+from tenon_installer.host.system import HostContext, configure_firewall
 
 
 def test_firewall_auto_interface_is_persisted_and_reconfiguration_cleans_owned_rules(tmp_path):
@@ -18,7 +18,7 @@ def test_firewall_auto_interface_is_persisted_and_reconfiguration_cleans_owned_r
     assert {(rule[5], rule[7]) for rule in rules} == {("tcp", "6443"), ("tcp", "10250"), ("udp", "8472")}
     assert {rule[3] for rule in rules} == {"eth0"}
     assert {rule[0] for rule in rules} == {"iptables", "ip6tables"}
-    assert ["systemctl", "enable", "gpu-platform-firewall.service"] in calls
+    assert ["systemctl", "enable", "tenon-firewall.service"] in calls
     context.host["parameters"]["network"]["private_ports"] = []
     context.host["parameters"]["network"]["private_udp_ports"] = []
     configure_firewall(context, directory)
@@ -40,7 +40,7 @@ def test_firewall_auto_interface_is_persisted_and_reconfiguration_cleans_owned_r
 
 
 def test_firewall_teardown_removes_only_owned_artifacts(tmp_path):
-    from gpu_platform_installer.host.system import remove_firewall
+    from tenon_installer.host.system import remove_firewall
 
     calls = []
     context = HostContext("fixture", {}, tmp_path, {}, {}, lambda argv, **kwargs: calls.append(argv))
@@ -48,7 +48,7 @@ def test_firewall_teardown_removes_only_owned_artifacts(tmp_path):
     directory.mkdir()
     (directory / "firewall-rules.json").write_text("[]")
     (directory / "firewall.sh").write_text("#!/bin/sh\nexit 0\n")
-    (directory / "gpu-platform-firewall.service").touch()
+    (directory / "tenon-firewall.service").touch()
     unrelated = directory / "operator-notes"
     unrelated.write_text("keep")
     remove_firewall(context, directory)

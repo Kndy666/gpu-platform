@@ -1,10 +1,10 @@
 import pytest
 
-from gpu_platform_contracts.module import ModuleContext
-from gpu_platform_contracts.resources import GPURequest
-from gpu_platform_contracts.assessment import ResourceIntent
-from gpu_platform_contracts.testing import GPUContract
-from gpu_platform_gpu_nvidia_mps.module import Module
+from tenon_contracts.module import ModuleContext
+from tenon_contracts.resources import GPURequest
+from tenon_contracts.assessment import ResourceIntent
+from tenon_contracts.testing import GPUContract
+from tenon_gpu_nvidia_mps.module import Module
 
 
 @pytest.fixture

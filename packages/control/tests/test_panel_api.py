@@ -5,11 +5,11 @@ from django.contrib.auth import get_user_model
 from django.test import Client
 from django.utils import timezone
 
-from gpu_platform_control.core.api_auth import issue_token
-from gpu_platform_control.core.nodes.models import ComputeNode
-from gpu_platform_control.core.requests.models import ExtensionRequest, ResourceRequest
-from gpu_platform_control.core.retention.models import ImageArtifact
-from gpu_platform_control.core.tasks.models import Workspace
+from tenon_control.core.api_auth import issue_token
+from tenon_control.core.nodes.models import ComputeNode
+from tenon_control.core.requests.models import ExtensionRequest, ResourceRequest
+from tenon_control.core.retention.models import ImageArtifact
+from tenon_control.core.tasks.models import Workspace
 
 pytestmark = pytest.mark.django_db
 API = "/api/v1/"
@@ -257,12 +257,12 @@ def test_staff_routes_require_staff(member, method, path):
 
 def test_api_registers_and_updates_remote_server(tmp_path, settings, monkeypatch, staff):
     import yaml
-    from gpu_platform_control.slots.configuration import cluster_config
+    from tenon_control.slots.configuration import cluster_config
 
-    settings.PLATFORM_CLUSTER_CONFIG = None
+    settings.TENON_CLUSTER_CONFIG = None
     path = tmp_path / "cluster.yaml"
     path.write_text(yaml.safe_dump({"hosts": {"local": {"roles": ["control", "node"]}}}))
-    monkeypatch.setenv("PLATFORM_CONFIG", str(path))
+    monkeypatch.setenv("TENON_CONFIG", str(path))
     admin = api_client(staff)
     values = {
         "name": "worker",
@@ -293,17 +293,17 @@ def test_api_registers_and_updates_remote_server(tmp_path, settings, monkeypatch
 
 
 def test_datasets_choose_enabled_servers_and_stream_downloads(member, monkeypatch):
-    from gpu_platform_control.core.datasets import Download
+    from tenon_control.core.datasets import Download
 
     node = ComputeNode.objects.create(name="data", capabilities={"features": {"public_datasets": True}})
     ComputeNode.objects.create(name="disabled", enabled=False, capabilities=node.capabilities)
     ComputeNode.objects.create(name="other", capabilities={})
     monkeypatch.setattr(
-        "gpu_platform_control.services.datasets.dataset_content",
+        "tenon_control.services.datasets.dataset_content",
         lambda relative, query, node: [{"name": "sample", "path": "sample"}],
     )
     monkeypatch.setattr(
-        "gpu_platform_control.services.operations.dataset_download",
+        "tenon_control.services.operations.dataset_download",
         lambda path, node: Download(path, 4, iter([b"data"])),
     )
     session = Client(enforce_csrf_checks=True)
@@ -350,7 +350,7 @@ def test_openapi_describes_browser_security_and_api_contracts():
 
 
 def test_public_health_endpoints_report_worker_freshness():
-    from gpu_platform_control.core.nodes.models import SystemObservation
+    from tenon_control.core.nodes.models import SystemObservation
 
     client = Client()
     for status in (503, 200):

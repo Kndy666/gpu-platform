@@ -7,7 +7,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-venv=/opt/gpu-platform/installer
+venv=/opt/tenon/installer
 apt-get update
 apt-get install -y python3 python3-venv
 python3 -m venv "$venv"
@@ -18,5 +18,5 @@ for package in "$root"/modules/*/*; do
     fi
 done
 "$venv/bin/pip" install "$@"
-ln -sfn "$venv/bin/platformctl" /usr/local/bin/platformctl
-printf '%s\n' 'Run platformctl install --config <cluster.yaml> --host <host-name>.'
+ln -sfn "$venv/bin/tenonctl" /usr/local/bin/tenonctl
+printf '%s\n' 'Run tenonctl install --config <cluster.yaml> --host <host-name>.'

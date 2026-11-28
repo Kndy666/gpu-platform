@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpu_platform_contracts.module import HostContext
-from gpu_platform_build_buildkit import host
-from gpu_platform_build_buildkit.module import Module
+from tenon_contracts.module import HostContext
+from tenon_build_buildkit import host
+from tenon_build_buildkit.module import Module
 
 
 def context(tmp_path, monkeypatch, *, modern=True, restricted=True):

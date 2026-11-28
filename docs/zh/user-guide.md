@@ -72,7 +72,7 @@
 
 ## 6. 自动化与界面偏好
 
-- **API 与 Agent 技能**（**账号与访问 → API 与 Agent 技能**）：创建 Bearer 访问令牌、查看 `/api/v1/docs` 接口文档，或下载 `gpu-platform-skill.zip` 供 AI 编程助手调用。详见 [API 与 Agent skill](api.md)。
+- **API 与 Agent 技能**（**账号与访问 → API 与 Agent 技能**）：创建 Bearer 访问令牌、查看 `/api/v1/docs` 接口文档，或下载 `tenon-skill.zip` 供 AI 编程助手调用。详见 [API 与 Agent skill](api.md)。
 - **偏好设置**（**账号与访问 → 偏好设置**）：切换浅色、深色或跟随系统主题，切换简体中文或英文界面，查看当前账号配额，并可按需配置个人通知接收渠道。
 
 ## 7. 常见问题排查

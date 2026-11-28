@@ -1,14 +1,14 @@
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from gpu_platform_contracts.handoffs import Image
-from gpu_platform_contracts.messages import CapabilityReport
-from gpu_platform_control.core.builds import BuildReconciler
-from gpu_platform_control.core.features import require
-from gpu_platform_control.services.catalog import build_options
-from gpu_platform_control.core.nodes.models import ComputeNode
-from gpu_platform_control.core.retention.models import ImageArtifact, ImageBuild
-from gpu_platform_control.services.resources import register_capabilities
+from tenon_contracts.handoffs import Image
+from tenon_contracts.messages import CapabilityReport
+from tenon_control.core.builds import BuildReconciler
+from tenon_control.core.features import require
+from tenon_control.services.catalog import build_options
+from tenon_control.core.nodes.models import ComputeNode
+from tenon_control.core.retention.models import ImageArtifact, ImageBuild
+from tenon_control.services.resources import register_capabilities
 
 pytestmark = pytest.mark.django_db
 
@@ -50,8 +50,8 @@ def test_build_image_inputs_enforce_ownership_and_omit_credentials():
 
 def test_pending_build_publication_remains_active_for_later_reconciliation():
     from unittest.mock import Mock
-    from gpu_platform_contracts.texts import Message
-    from gpu_platform_control.slots.gateway import NodeCommandError
+    from tenon_contracts.texts import Message
+    from tenon_control.slots.gateway import NodeCommandError
     user = get_user_model().objects.create_user('owner')
     node = ComputeNode.objects.create(name='main')
     build = ImageBuild.objects.create(node=node, user=user, name='new', dockerfile='FROM scratch')

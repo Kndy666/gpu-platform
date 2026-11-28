@@ -1,26 +1,26 @@
 [project]
-name = "gpu-platform"
+name = "tenon"
 version = "0.4.0"
 requires-python = ">=3.10"
 dependencies = [
-  "gpu-platform-contracts==0.4.0",
-  "gpu-platform-control==0.4.0",
-  "gpu-platform-node==0.4.0",
-  "gpu-platform-installer==0.4.0",
-  "gpu-platform-auth-local==0.4.0",
-  "gpu-platform-transport-local==0.4.0",
-  "gpu-platform-transport-reverse-ssh==0.4.0",
-  "gpu-platform-entry-local==0.4.0",
-  "gpu-platform-entry-controller-forward==0.4.0",
-  "gpu-platform-runtime-k3s==0.4.0",
-  "gpu-platform-storage-rawfile==0.4.0",
-  "gpu-platform-registry-zot==0.4.0",
-  "gpu-platform-build-buildkit==0.4.0",
-  "gpu-platform-gpu-nvidia-mps==0.4.0",
-  "gpu-platform-gpu-ascend==0.4.0",
-  "gpu-platform-metrics-host==0.4.0",
-  "gpu-platform-notify-pushplus==0.4.0",
-  "gpu-platform-notify-inapp==0.4.0",
+  "tenon-contracts==0.4.0",
+  "tenon-control==0.4.0",
+  "tenon-node==0.4.0",
+  "tenon-installer==0.4.0",
+  "tenon-auth-local==0.4.0",
+  "tenon-transport-local==0.4.0",
+  "tenon-transport-reverse-ssh==0.4.0",
+  "tenon-entry-local==0.4.0",
+  "tenon-entry-controller-forward==0.4.0",
+  "tenon-runtime-k3s==0.4.0",
+  "tenon-storage-rawfile==0.4.0",
+  "tenon-registry-zot==0.4.0",
+  "tenon-build-buildkit==0.4.0",
+  "tenon-gpu-nvidia-mps==0.4.0",
+  "tenon-gpu-ascend==0.4.0",
+  "tenon-metrics-host==0.4.0",
+  "tenon-notify-pushplus==0.4.0",
+  "tenon-notify-inapp==0.4.0",
 ]
 
 [tool.uv]
@@ -31,30 +31,30 @@ members = ["packages/*", "modules/*/*"]
 exclude = ["packages/panel"]
 
 [tool.uv.sources]
-gpu-platform-contracts = { workspace = true }
-gpu-platform-control = { workspace = true }
-gpu-platform-node = { workspace = true }
-gpu-platform-installer = { workspace = true }
-gpu-platform-auth-local = { workspace = true }
-gpu-platform-transport-local = { workspace = true }
-gpu-platform-transport-reverse-ssh = { workspace = true }
-gpu-platform-entry-local = { workspace = true }
-gpu-platform-entry-controller-forward = { workspace = true }
-gpu-platform-runtime-k3s = { workspace = true }
-gpu-platform-storage-rawfile = { workspace = true }
-gpu-platform-registry-zot = { workspace = true }
-gpu-platform-build-buildkit = { workspace = true }
-gpu-platform-gpu-nvidia-mps = { workspace = true }
-gpu-platform-gpu-ascend = { workspace = true }
-gpu-platform-metrics-host = { workspace = true }
-gpu-platform-notify-pushplus = { workspace = true }
-gpu-platform-notify-inapp = { workspace = true }
+tenon-contracts = { workspace = true }
+tenon-control = { workspace = true }
+tenon-node = { workspace = true }
+tenon-installer = { workspace = true }
+tenon-auth-local = { workspace = true }
+tenon-transport-local = { workspace = true }
+tenon-transport-reverse-ssh = { workspace = true }
+tenon-entry-local = { workspace = true }
+tenon-entry-controller-forward = { workspace = true }
+tenon-runtime-k3s = { workspace = true }
+tenon-storage-rawfile = { workspace = true }
+tenon-registry-zot = { workspace = true }
+tenon-build-buildkit = { workspace = true }
+tenon-gpu-nvidia-mps = { workspace = true }
+tenon-gpu-ascend = { workspace = true }
+tenon-metrics-host = { workspace = true }
+tenon-notify-pushplus = { workspace = true }
+tenon-notify-inapp = { workspace = true }
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "pytest-django>=4.9,<5", "ruff>=0.9", "mypy>=1.14", "import-linter>=2.1", "build>=1.2", "types-PyYAML", "types-requests"]
 
 [tool.pytest.ini_options]
-DJANGO_SETTINGS_MODULE = "gpu_platform_control.settings.test"
+DJANGO_SETTINGS_MODULE = "tenon_control.settings.test"
 testpaths = ["packages/contracts/tests", "packages/control/tests", "packages/node/tests", "packages/installer/tests", "modules", "tests/e2e"]
 addopts = "--import-mode=importlib"
 pythonpath = [

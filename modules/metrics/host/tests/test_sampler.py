@@ -3,7 +3,7 @@ import tempfile
 from unittest import TestCase
 
 
-from gpu_platform_metrics_host import sampler as metrics
+from tenon_metrics_host import sampler as metrics
 
 
 class HostMetricsTests(TestCase):
@@ -59,7 +59,7 @@ class HostMetricsTests(TestCase):
 
 
 def test_ascend_metrics_preserve_device_identity_and_memory_units():
-    from gpu_platform_metrics_host.sampler import npu_metrics
+    from tenon_metrics_host.sampler import npu_metrics
     output = "| 4 310P3 | OK | NA 41 0 / 0 |\n| 0 0 | 0000:04:00.0 | 25 1283 / 44277 |"
     device, = npu_metrics(output)
     assert device["index"] == 0 and device["uuid"] == "ascend:0000:04:00.0:0"

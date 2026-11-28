@@ -5,14 +5,14 @@ from types import SimpleNamespace
 import pytest
 from django.contrib.auth import get_user_model
 
-from gpu_platform_contracts.messages import Operation
-from gpu_platform_contracts.texts import Message
-from gpu_platform_control.core.audit.models import AuditLog
-from gpu_platform_control.core.builds import BuildReconciler
-from gpu_platform_control.core.nodes.models import ComputeNode
-from gpu_platform_control.core.retention.models import ImageArtifact, ImageBuild
-from gpu_platform_control.services.commands import submit_build
-from gpu_platform_control.slots.gateway import NodeCommandError
+from tenon_contracts.messages import Operation
+from tenon_contracts.texts import Message
+from tenon_control.core.audit.models import AuditLog
+from tenon_control.core.builds import BuildReconciler
+from tenon_control.core.nodes.models import ComputeNode
+from tenon_control.core.retention.models import ImageArtifact, ImageBuild
+from tenon_control.services.commands import submit_build
+from tenon_control.slots.gateway import NodeCommandError
 
 pytestmark = pytest.mark.django_db
 

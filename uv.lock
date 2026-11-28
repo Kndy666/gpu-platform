@@ -8,25 +8,25 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "gpu-platform",
-    "gpu-platform-auth-local",
-    "gpu-platform-build-buildkit",
-    "gpu-platform-contracts",
-    "gpu-platform-control",
-    "gpu-platform-entry-controller-forward",
-    "gpu-platform-entry-local",
-    "gpu-platform-gpu-ascend",
-    "gpu-platform-gpu-nvidia-mps",
-    "gpu-platform-installer",
-    "gpu-platform-metrics-host",
-    "gpu-platform-node",
-    "gpu-platform-notify-inapp",
-    "gpu-platform-notify-pushplus",
-    "gpu-platform-registry-zot",
-    "gpu-platform-runtime-k3s",
-    "gpu-platform-storage-rawfile",
-    "gpu-platform-transport-local",
-    "gpu-platform-transport-reverse-ssh",
+    "tenon",
+    "tenon-auth-local",
+    "tenon-build-buildkit",
+    "tenon-contracts",
+    "tenon-control",
+    "tenon-entry-controller-forward",
+    "tenon-entry-local",
+    "tenon-gpu-ascend",
+    "tenon-gpu-nvidia-mps",
+    "tenon-installer",
+    "tenon-metrics-host",
+    "tenon-node",
+    "tenon-notify-inapp",
+    "tenon-notify-pushplus",
+    "tenon-registry-zot",
+    "tenon-runtime-k3s",
+    "tenon-storage-rawfile",
+    "tenon-transport-local",
+    "tenon-transport-reverse-ssh",
 ]
 
 [[package]]
@@ -534,28 +534,28 @@ wheels = [
 ]
 
 [[package]]
-name = "gpu-platform"
+name = "tenon"
 version = "0.4.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "gpu-platform-auth-local" },
-    { name = "gpu-platform-build-buildkit" },
-    { name = "gpu-platform-contracts" },
-    { name = "gpu-platform-control" },
-    { name = "gpu-platform-entry-controller-forward" },
-    { name = "gpu-platform-entry-local" },
-    { name = "gpu-platform-gpu-ascend" },
-    { name = "gpu-platform-gpu-nvidia-mps" },
-    { name = "gpu-platform-installer" },
-    { name = "gpu-platform-metrics-host" },
-    { name = "gpu-platform-node" },
-    { name = "gpu-platform-notify-inapp" },
-    { name = "gpu-platform-notify-pushplus" },
-    { name = "gpu-platform-registry-zot" },
-    { name = "gpu-platform-runtime-k3s" },
-    { name = "gpu-platform-storage-rawfile" },
-    { name = "gpu-platform-transport-local" },
-    { name = "gpu-platform-transport-reverse-ssh" },
+    { name = "tenon-auth-local" },
+    { name = "tenon-build-buildkit" },
+    { name = "tenon-contracts" },
+    { name = "tenon-control" },
+    { name = "tenon-entry-controller-forward" },
+    { name = "tenon-entry-local" },
+    { name = "tenon-gpu-ascend" },
+    { name = "tenon-gpu-nvidia-mps" },
+    { name = "tenon-installer" },
+    { name = "tenon-metrics-host" },
+    { name = "tenon-node" },
+    { name = "tenon-notify-inapp" },
+    { name = "tenon-notify-pushplus" },
+    { name = "tenon-registry-zot" },
+    { name = "tenon-runtime-k3s" },
+    { name = "tenon-storage-rawfile" },
+    { name = "tenon-transport-local" },
+    { name = "tenon-transport-reverse-ssh" },
 ]
 
 [package.dev-dependencies]
@@ -572,24 +572,24 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "gpu-platform-auth-local", editable = "modules/auth/local" },
-    { name = "gpu-platform-build-buildkit", editable = "modules/build/buildkit" },
-    { name = "gpu-platform-contracts", editable = "packages/contracts" },
-    { name = "gpu-platform-control", editable = "packages/control" },
-    { name = "gpu-platform-entry-controller-forward", editable = "modules/entry/controller-forward" },
-    { name = "gpu-platform-entry-local", editable = "modules/entry/local" },
-    { name = "gpu-platform-gpu-ascend", editable = "modules/gpu/ascend" },
-    { name = "gpu-platform-gpu-nvidia-mps", editable = "modules/gpu/nvidia-mps" },
-    { name = "gpu-platform-installer", editable = "packages/installer" },
-    { name = "gpu-platform-metrics-host", editable = "modules/metrics/host" },
-    { name = "gpu-platform-node", editable = "packages/node" },
-    { name = "gpu-platform-notify-inapp", editable = "modules/notify/inapp" },
-    { name = "gpu-platform-notify-pushplus", editable = "modules/notify/pushplus" },
-    { name = "gpu-platform-registry-zot", editable = "modules/registry/zot" },
-    { name = "gpu-platform-runtime-k3s", editable = "modules/runtime/k3s" },
-    { name = "gpu-platform-storage-rawfile", editable = "modules/storage/rawfile" },
-    { name = "gpu-platform-transport-local", editable = "modules/transport/local" },
-    { name = "gpu-platform-transport-reverse-ssh", editable = "modules/transport/reverse-ssh" },
+    { name = "tenon-auth-local", editable = "modules/auth/local" },
+    { name = "tenon-build-buildkit", editable = "modules/build/buildkit" },
+    { name = "tenon-contracts", editable = "packages/contracts" },
+    { name = "tenon-control", editable = "packages/control" },
+    { name = "tenon-entry-controller-forward", editable = "modules/entry/controller-forward" },
+    { name = "tenon-entry-local", editable = "modules/entry/local" },
+    { name = "tenon-gpu-ascend", editable = "modules/gpu/ascend" },
+    { name = "tenon-gpu-nvidia-mps", editable = "modules/gpu/nvidia-mps" },
+    { name = "tenon-installer", editable = "packages/installer" },
+    { name = "tenon-metrics-host", editable = "modules/metrics/host" },
+    { name = "tenon-node", editable = "packages/node" },
+    { name = "tenon-notify-inapp", editable = "modules/notify/inapp" },
+    { name = "tenon-notify-pushplus", editable = "modules/notify/pushplus" },
+    { name = "tenon-registry-zot", editable = "modules/registry/zot" },
+    { name = "tenon-runtime-k3s", editable = "modules/runtime/k3s" },
+    { name = "tenon-storage-rawfile", editable = "modules/storage/rawfile" },
+    { name = "tenon-transport-local", editable = "modules/transport/local" },
+    { name = "tenon-transport-reverse-ssh", editable = "modules/transport/reverse-ssh" },
 ]
 
 [package.metadata.requires-dev]
@@ -605,33 +605,33 @@ dev = [
 ]
 
 [[package]]
-name = "gpu-platform-auth-local"
+name = "tenon-auth-local"
 version = "0.4.0"
 source = { editable = "modules/auth/local" }
 dependencies = [
     { name = "django" },
-    { name = "gpu-platform-contracts" },
+    { name = "tenon-contracts" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "django", specifier = ">=5.2,<5.3" },
-    { name = "gpu-platform-contracts", editable = "packages/contracts" },
+    { name = "tenon-contracts", editable = "packages/contracts" },
 ]
 
 [[package]]
-name = "gpu-platform-build-buildkit"
+name = "tenon-build-buildkit"
 version = "0.4.0"
 source = { editable = "modules/build/buildkit" }
 dependencies = [
-    { name = "gpu-platform-contracts" },
+    { name = "tenon-contracts" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "gpu-platform-contracts", editable = "packages/contracts" }]
+requires-dist = [{ name = "tenon-contracts", editable = "packages/contracts" }]
 
 [[package]]
-name = "gpu-platform-contracts"
+name = "tenon-contracts"
 version = "0.4.0"
 source = { editable = "packages/contracts" }
 dependencies = [
@@ -642,7 +642,7 @@ dependencies = [
 requires-dist = [{ name = "pydantic", specifier = ">=2.9,<3" }]
 
 [[package]]
-name = "gpu-platform-control"
+name = "tenon-control"
 version = "0.4.0"
 source = { editable = "packages/control" }
 dependencies = [
@@ -650,7 +650,7 @@ dependencies = [
     { name = "cryptography" },
     { name = "django" },
     { name = "django-ninja" },
-    { name = "gpu-platform-contracts" },
+    { name = "tenon-contracts" },
     { name = "gunicorn" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pyyaml" },
@@ -663,7 +663,7 @@ requires-dist = [
     { name = "cryptography", specifier = ">=46" },
     { name = "django", specifier = ">=5.2,<5.3" },
     { name = "django-ninja", specifier = ">=1.8,<2" },
-    { name = "gpu-platform-contracts", editable = "packages/contracts" },
+    { name = "tenon-contracts", editable = "packages/contracts" },
     { name = "gunicorn", specifier = ">=23" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
     { name = "pyyaml", specifier = ">=6" },
@@ -671,186 +671,186 @@ requires-dist = [
 ]
 
 [[package]]
-name = "gpu-platform-entry-controller-forward"
+name = "tenon-entry-controller-forward"
 version = "0.4.0"
 source = { editable = "modules/entry/controller-forward" }
 dependencies = [
-    { name = "gpu-platform-contracts" },
+    { name = "tenon-contracts" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "gpu-platform-contracts", editable = "packages/contracts" }]
+requires-dist = [{ name = "tenon-contracts", editable = "packages/contracts" }]
 
 [[package]]
-name = "gpu-platform-entry-local"
+name = "tenon-entry-local"
 version = "0.4.0"
 source = { editable = "modules/entry/local" }
 dependencies = [
-    { name = "gpu-platform-contracts" },
+    { name = "tenon-contracts" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "gpu-platform-contracts", editable = "packages/contracts" }]
+requires-dist = [{ name = "tenon-contracts", editable = "packages/contracts" }]
 
 [[package]]
-name = "gpu-platform-gpu-ascend"
+name = "tenon-gpu-ascend"
 version = "0.4.0"
 source = { editable = "modules/gpu/ascend" }
 dependencies = [
-    { name = "gpu-platform-contracts" },
+    { name = "tenon-contracts" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "gpu-platform-contracts", editable = "packages/contracts" }]
+requires-dist = [{ name = "tenon-contracts", editable = "packages/contracts" }]
 
 [[package]]
-name = "gpu-platform-gpu-nvidia-mps"
+name = "tenon-gpu-nvidia-mps"
 version = "0.4.0"
 source = { editable = "modules/gpu/nvidia-mps" }
 dependencies = [
-    { name = "gpu-platform-contracts" },
+    { name = "tenon-contracts" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "gpu-platform-contracts", editable = "packages/contracts" }]
+requires-dist = [{ name = "tenon-contracts", editable = "packages/contracts" }]
 
 [[package]]
-name = "gpu-platform-installer"
+name = "tenon-installer"
 version = "0.4.0"
 source = { editable = "packages/installer" }
 dependencies = [
-    { name = "gpu-platform-contracts" },
+    { name = "tenon-contracts" },
     { name = "pyyaml" },
     { name = "typer" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "gpu-platform-contracts", editable = "packages/contracts" },
+    { name = "tenon-contracts", editable = "packages/contracts" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "typer", specifier = ">=0.12" },
 ]
 
 [[package]]
-name = "gpu-platform-metrics-host"
+name = "tenon-metrics-host"
 version = "0.4.0"
 source = { editable = "modules/metrics/host" }
 dependencies = [
-    { name = "gpu-platform-contracts" },
+    { name = "tenon-contracts" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "gpu-platform-contracts", editable = "packages/contracts" }]
+requires-dist = [{ name = "tenon-contracts", editable = "packages/contracts" }]
 
 [[package]]
-name = "gpu-platform-node"
+name = "tenon-node"
 version = "0.4.0"
 source = { editable = "packages/node" }
 dependencies = [
-    { name = "gpu-platform-contracts" },
+    { name = "tenon-contracts" },
     { name = "pyyaml" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "gpu-platform-contracts", editable = "packages/contracts" },
+    { name = "tenon-contracts", editable = "packages/contracts" },
     { name = "pyyaml", specifier = ">=6" },
 ]
 
 [[package]]
-name = "gpu-platform-notify-inapp"
+name = "tenon-notify-inapp"
 version = "0.4.0"
 source = { editable = "modules/notify/inapp" }
 dependencies = [
-    { name = "gpu-platform-contracts" },
+    { name = "tenon-contracts" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "gpu-platform-contracts", editable = "packages/contracts" }]
+requires-dist = [{ name = "tenon-contracts", editable = "packages/contracts" }]
 
 [[package]]
-name = "gpu-platform-notify-pushplus"
+name = "tenon-notify-pushplus"
 version = "0.4.0"
 source = { editable = "modules/notify/pushplus" }
 dependencies = [
-    { name = "gpu-platform-contracts" },
+    { name = "tenon-contracts" },
     { name = "requests" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "gpu-platform-contracts", editable = "packages/contracts" },
+    { name = "tenon-contracts", editable = "packages/contracts" },
     { name = "requests", specifier = ">=2.32,<3" },
 ]
 
 [[package]]
-name = "gpu-platform-registry-zot"
+name = "tenon-registry-zot"
 version = "0.4.0"
 source = { editable = "modules/registry/zot" }
 dependencies = [
     { name = "bcrypt" },
-    { name = "gpu-platform-contracts" },
+    { name = "tenon-contracts" },
     { name = "requests" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "bcrypt", specifier = ">=5,<6" },
-    { name = "gpu-platform-contracts", editable = "packages/contracts" },
+    { name = "tenon-contracts", editable = "packages/contracts" },
     { name = "requests", specifier = ">=2.32,<3" },
 ]
 
 [[package]]
-name = "gpu-platform-runtime-k3s"
+name = "tenon-runtime-k3s"
 version = "0.4.0"
 source = { editable = "modules/runtime/k3s" }
 dependencies = [
-    { name = "gpu-platform-contracts" },
+    { name = "tenon-contracts" },
     { name = "pyyaml" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "gpu-platform-contracts", editable = "packages/contracts" },
+    { name = "tenon-contracts", editable = "packages/contracts" },
     { name = "pyyaml", specifier = ">=6,<7" },
 ]
 
 [[package]]
-name = "gpu-platform-storage-rawfile"
+name = "tenon-storage-rawfile"
 version = "0.4.0"
 source = { editable = "modules/storage/rawfile" }
 dependencies = [
-    { name = "gpu-platform-contracts" },
+    { name = "tenon-contracts" },
     { name = "pyyaml" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "gpu-platform-contracts", editable = "packages/contracts" },
+    { name = "tenon-contracts", editable = "packages/contracts" },
     { name = "pyyaml", specifier = ">=6,<7" },
 ]
 
 [[package]]
-name = "gpu-platform-transport-local"
+name = "tenon-transport-local"
 version = "0.4.0"
 source = { editable = "modules/transport/local" }
 dependencies = [
-    { name = "gpu-platform-contracts" },
+    { name = "tenon-contracts" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "gpu-platform-contracts", editable = "packages/contracts" }]
+requires-dist = [{ name = "tenon-contracts", editable = "packages/contracts" }]
 
 [[package]]
-name = "gpu-platform-transport-reverse-ssh"
+name = "tenon-transport-reverse-ssh"
 version = "0.4.0"
 source = { editable = "modules/transport/reverse-ssh" }
 dependencies = [
-    { name = "gpu-platform-contracts" },
+    { name = "tenon-contracts" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "gpu-platform-contracts", editable = "packages/contracts" }]
+requires-dist = [{ name = "tenon-contracts", editable = "packages/contracts" }]
 
 [[package]]
 name = "grimp"

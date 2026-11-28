@@ -1,4 +1,4 @@
-# GPU Platform
+# 榫卯（Tenon）
 
 把服务器变成团队共享的开发环境和批处理计算平台。选一台服务器、申请算力与存储，即可通过 SSH 或 VS Code 开始工作；账号、配额、镜像、共享数据集和调度都集中在同一个网页控制台里管理。
 
@@ -9,10 +9,10 @@
 准备一台 Ubuntu 22.04 或 24.04 服务器（支持 AMD64 和 ARM64），挂载好数据盘并安装加速卡驱动，然后在仓库根目录执行：
 
 ```bash
-cp config/platform.default.yaml cluster.yaml
+cp config/tenon.default.yaml cluster.yaml
 # Set your public host, architecture, storage paths, and modules in cluster.yaml.
 sudo ./packages/installer/bootstrap.sh
-sudo platformctl install --config cluster.yaml --host main
+sudo tenonctl install --config cluster.yaml --host main
 ```
 
 安装器会准备主机依赖，并通过 Docker Compose 启动平台。打开 `http://YOUR_HOST:8000`，使用生成的仅 root 可读的 `.env` 中的密码登录 `admin`，随后修改密码。镜像准备、添加服务器和 HTTPS 配置见[部署与运维](docs/zh/operations.md)。
@@ -20,8 +20,8 @@ sudo platformctl install --config cluster.yaml --host main
 日常直接使用 Compose 查看状态和日志：
 
 ```bash
-sudo docker compose -f /var/lib/gpu-platform/deploy/main/compose.yaml ps
-sudo docker compose -f /var/lib/gpu-platform/deploy/main/compose.yaml logs --tail 100
+sudo docker compose -f /var/lib/tenon/deploy/main/compose.yaml ps
+sudo docker compose -f /var/lib/tenon/deploy/main/compose.yaml logs --tail 100
 ```
 
 ## 核心能力

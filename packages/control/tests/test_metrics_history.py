@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from gpu_platform_control.core.metrics_history import (
+from tenon_control.core.metrics_history import (
     DAY, HOUR, MINUTE, MIB, MetricsArchive, NoArchiveSpace, PendingMetrics, floor,
 )
 

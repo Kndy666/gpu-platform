@@ -7,11 +7,11 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from gpu_platform_contracts.module import ModuleContext
-from gpu_platform_contracts.handoffs import Snapshot
-from gpu_platform_contracts.testing import RegistryContract
-from gpu_platform_registry_zot.accounts import Accounts
-from gpu_platform_registry_zot.module import Module, OCI_MANIFEST
+from tenon_contracts.module import ModuleContext
+from tenon_contracts.handoffs import Snapshot
+from tenon_contracts.testing import RegistryContract
+from tenon_registry_zot.accounts import Accounts
+from tenon_registry_zot.module import Module, OCI_MANIFEST
 
 
 @pytest.mark.parametrize("options", [{"port": 0}, {"url": "http://registry.example"}, {"url": "https://registry.example:bad"}, {"ca": False}, {"unknown": True}])
@@ -21,15 +21,15 @@ def test_invalid_registry_configuration_is_rejected(options):
 
 
 def test_dynamic_registry_defaults_follow_configured_port():
-    from gpu_platform_registry_zot.install import registry_url
+    from tenon_registry_zot.install import registry_url
 
     options = Module.validate_options({"port": 5443})
     assert registry_url(options) == "https://127.0.0.1:5443"
 
 
 def test_installation_publishes_trust_under_configured_state_directory(tmp_path, monkeypatch):
-    from gpu_platform_contracts.handoffs import RegistryTrust
-    from gpu_platform_registry_zot.install import install
+    from tenon_contracts.handoffs import RegistryTrust
+    from tenon_registry_zot.install import install
 
     root = tmp_path / "custom-state"
     (root / "registry").mkdir(parents=True)
@@ -203,7 +203,7 @@ def test_reader_revocation_retries_after_reload_failure(tmp_path):
 
 
 def test_registry_publish_endpoint_and_build_network_are_independent(tmp_path):
-    from gpu_platform_registry_zot.install import compose
+    from tenon_registry_zot.install import compose
 
     context = ModuleContext(node_id="target", state_directory=tmp_path, options={
         "port": 5443, "url": "https://images.example:6500", "publish_address": "192.0.2.10",

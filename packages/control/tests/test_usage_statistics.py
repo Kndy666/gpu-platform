@@ -6,12 +6,12 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.utils import timezone
 
-from gpu_platform_control.core.audit.models import AuditLog
-from gpu_platform_control.core.nodes.models import ComputeNode
-from gpu_platform_control.core.requests.models import ResourceRequest
-from gpu_platform_control.core.retention.models import ImageArtifact
-from gpu_platform_control.core.tasks.models import Workspace
-from gpu_platform_control.services.usage import current_usage, usage_statistics
+from tenon_control.core.audit.models import AuditLog
+from tenon_control.core.nodes.models import ComputeNode
+from tenon_control.core.requests.models import ResourceRequest
+from tenon_control.core.retention.models import ImageArtifact
+from tenon_control.core.tasks.models import Workspace
+from tenon_control.services.usage import current_usage, usage_statistics
 
 pytestmark = pytest.mark.django_db
 
@@ -60,9 +60,9 @@ def test_usage_counts_audit_only_requests_and_clips_allocations_to_the_selected_
 
 
 def test_live_usage_keeps_idle_measurements_distinct_from_missing_samples(monkeypatch):
-    from gpu_platform_contracts.messages import NodeReport
-    from gpu_platform_control.core.nodes.models import SystemObservation
-    from gpu_platform_control.core.performance import record_performance
+    from tenon_contracts.messages import NodeReport
+    from tenon_control.core.nodes.models import SystemObservation
+    from tenon_control.core.performance import record_performance
 
     staff = get_user_model().objects.create_user("administrator", is_staff=True)
     online = ComputeNode.objects.create(name="online", state="online")

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-from gpu_platform_storage_rawfile import install as installation
+from tenon_storage_rawfile import install as installation
 
 
 @pytest.fixture

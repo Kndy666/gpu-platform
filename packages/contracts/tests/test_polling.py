@@ -1,7 +1,7 @@
 import pytest
 
-from gpu_platform_contracts.module import SlotPending
-from gpu_platform_contracts.testing.helpers import await_result
+from tenon_contracts.module import SlotPending
+from tenon_contracts.testing.helpers import await_result
 
 
 class Clock:

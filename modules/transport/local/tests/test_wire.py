@@ -2,7 +2,7 @@ from io import BytesIO
 
 import pytest
 
-from gpu_platform_transport_local.wire import MAX_MESSAGE_BYTES, encode_message, read_message
+from tenon_transport_local.wire import MAX_MESSAGE_BYTES, encode_message, read_message
 
 
 @pytest.mark.parametrize("value", [{}, {"parameters": {"path": "a/b", "size": 1024}}, {"ok": False}])

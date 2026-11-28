@@ -4,25 +4,25 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
-from gpu_platform_contracts.messages import CapabilityReport
-from gpu_platform_contracts.module import ModuleDescriptor
-from gpu_platform_contracts.resources import ResourceDefinition, ResourceQuotaRule, ResourceUsage
-from gpu_platform_contracts.texts import LocalizedText
-from gpu_platform_control.core.nodes.models import ComputeNode
-from gpu_platform_control.core.policies import effective_policy
-from gpu_platform_control.core.quotas.models import ResourceQuota, ResourceReservation
-from gpu_platform_control.core.quotas.rules import quota_rules, resource_limit
-from gpu_platform_control.services.catalog import group_options, member_options, request_options
-from gpu_platform_control.services.commands import save_group, save_member, submit_task
-from gpu_platform_control.services.resources import register_capabilities, reserve_resources, release_resources
+from tenon_contracts.messages import CapabilityReport
+from tenon_contracts.module import ModuleDescriptor
+from tenon_contracts.resources import ResourceDefinition, ResourceQuotaRule, ResourceUsage
+from tenon_contracts.texts import LocalizedText
+from tenon_control.core.nodes.models import ComputeNode
+from tenon_control.core.policies import effective_policy
+from tenon_control.core.quotas.models import ResourceQuota, ResourceReservation
+from tenon_control.core.quotas.rules import quota_rules, resource_limit
+from tenon_control.services.catalog import group_options, member_options, request_options
+from tenon_control.services.commands import save_group, save_member, submit_task
+from tenon_control.services.resources import register_capabilities, reserve_resources, release_resources
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
 def converted_quota():
-    from gpu_platform_control.core.accounts.models import SSHKey
-    from gpu_platform_control.core.retention.models import ImageArtifact
+    from tenon_control.core.accounts.models import SSHKey
+    from tenon_control.core.retention.models import ImageArtifact
 
     user = get_user_model().objects.create_user("quota-owner", is_staff=True, is_superuser=True)
     user.profile.approval_mode = "manual"
@@ -141,7 +141,7 @@ def test_conflicting_conversion_cannot_corrupt_other_nodes_or_policy_catalog(con
 def test_ascend_conversion_works_alone_and_shares_existing_gpu_policy_metadata():
     from importlib.metadata import entry_points
 
-    modules = {name: list(entry_points(group="gpu_platform.slots.gpu", name=name))[0].load()
+    modules = {name: list(entry_points(group="tenon.slots.gpu", name=name))[0].load()
                for name in ["ascend", "nvidia-mps"]}
     user = get_user_model().objects.create_user("npu-owner", is_staff=True)
     node = ComputeNode.objects.create(name="ascend", state="online")

@@ -3,12 +3,12 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from django.utils import timezone
-from gpu_platform_contracts.module import ModuleDescriptor
-from gpu_platform_control.core.events.models import Notification, NotificationSettings
-from gpu_platform_control.core.notifications import deliver_one, cipher
-from gpu_platform_control.core.services import audit
-from gpu_platform_control.services.notifications import set_notification_receiver
-from gpu_platform_control.slots.configuration import cluster_config
+from tenon_contracts.module import ModuleDescriptor
+from tenon_control.core.events.models import Notification, NotificationSettings
+from tenon_control.core.notifications import deliver_one, cipher
+from tenon_control.core.services import audit
+from tenon_control.services.notifications import set_notification_receiver
+from tenon_control.slots.configuration import cluster_config
 
 pytestmark = pytest.mark.django_db
 
@@ -30,9 +30,9 @@ class Channel:
 def notifications(monkeypatch):
     channel = Channel()
     configuration = {'control': {'notify': [{'module': 'mail'}]}, 'hosts': {'main': {'roles': ['control', 'node']}}}
-    with override_settings(PLATFORM_CLUSTER_CONFIG=configuration):
+    with override_settings(TENON_CLUSTER_CONFIG=configuration):
         cluster_config.cache_clear()
-        monkeypatch.setattr('gpu_platform_control.services.notifications.load', lambda *args, **kwargs: channel)
+        monkeypatch.setattr('tenon_control.services.notifications.load', lambda *args, **kwargs: channel)
         user = get_user_model().objects.create_user('recipient')
         user.profile.language = 'zh-hans'
         user.profile.save(update_fields=['language'])
@@ -81,12 +81,12 @@ def test_channel_failure_retries_with_backoff(notifications):
 
 
 def test_task_start_report_notifies_owner_once_despite_repeated_reports(notifications):
-    from gpu_platform_contracts.messages import TaskStatus
-    from gpu_platform_control.core.nodes.models import ComputeNode
-    from gpu_platform_control.core.retention.models import ImageArtifact
-    from gpu_platform_control.core.requests.models import ResourceRequest
-    from gpu_platform_control.core.tasks.models import Workspace
-    from gpu_platform_control.loop.reconcile import Reconciler
+    from tenon_contracts.messages import TaskStatus
+    from tenon_control.core.nodes.models import ComputeNode
+    from tenon_control.core.retention.models import ImageArtifact
+    from tenon_control.core.requests.models import ResourceRequest
+    from tenon_control.core.tasks.models import Workspace
+    from tenon_control.loop.reconcile import Reconciler
     user, channel = notifications
     set_notification_receiver(user, 'mail', {'address': 'member@example.invalid', 'key': 'receiver-key'})
     NotificationSettings.objects.update(events=['running'])
@@ -108,10 +108,10 @@ def test_task_start_report_notifies_owner_once_despite_repeated_reports(notifica
 
 
 def make_task(user, *, mode='batch', status='running', started_at=None):
-    from gpu_platform_control.core.nodes.models import ComputeNode
-    from gpu_platform_control.core.retention.models import ImageArtifact
-    from gpu_platform_control.core.requests.models import ResourceRequest
-    from gpu_platform_control.core.tasks.models import Workspace
+    from tenon_control.core.nodes.models import ComputeNode
+    from tenon_control.core.retention.models import ImageArtifact
+    from tenon_control.core.requests.models import ResourceRequest
+    from tenon_control.core.tasks.models import Workspace
     node, _ = ComputeNode.objects.get_or_create(name='main')
     image = ImageArtifact.objects.create(node=node, owner=user, name='base', reference='base', verified=True)
     schedule = {'starts_at': timezone.now(), 'ends_at': timezone.now()+timedelta(hours=1)} if mode == 'interactive' else {}
@@ -122,8 +122,8 @@ def make_task(user, *, mode='batch', status='running', started_at=None):
 
 
 def test_offline_transition_notifies_staff_and_affected_owners_once(notifications):
-    from gpu_platform_control.core.notifications import mark_node_offline
-    from gpu_platform_control.core.nodes.models import ComputeNode
+    from tenon_control.core.notifications import mark_node_offline
+    from tenon_control.core.nodes.models import ComputeNode
     user, channel = notifications
     task = make_task(user)
     staff = get_user_model().objects.create_user('staff', is_staff=True)
@@ -154,10 +154,10 @@ def test_offline_transition_notifies_staff_and_affected_owners_once(notification
 
 
 def test_work_volume_reminder_waits_for_idle_retention_window_and_tracks_deadline(notifications):
-    from gpu_platform_control.core.nodes.models import StoragePool
-    from gpu_platform_control.core.retention.models import VolumeAllocation
-    from gpu_platform_control.core.tasks.models import Workspace
-    from gpu_platform_control.core.notifications import collect_retention_reminders
+    from tenon_control.core.nodes.models import StoragePool
+    from tenon_control.core.retention.models import VolumeAllocation
+    from tenon_control.core.tasks.models import Workspace
+    from tenon_control.core.notifications import collect_retention_reminders
     user, channel = notifications
     now = timezone.now()
     task = make_task(user, status='succeeded')
@@ -187,8 +187,8 @@ def test_work_volume_reminder_waits_for_idle_retention_window_and_tracks_deadlin
 
 
 def test_long_batch_reminder_uses_actual_start_and_skips_stopped_or_interactive_work(notifications):
-    from gpu_platform_control.core.tasks.models import Workspace
-    from gpu_platform_control.core.notifications import collect_long_batch_reminders
+    from tenon_control.core.tasks.models import Workspace
+    from tenon_control.core.notifications import collect_long_batch_reminders
     user, channel = notifications
     now = timezone.now()
     old = now-timedelta(hours=169)
@@ -209,10 +209,10 @@ def test_long_batch_reminder_uses_actual_start_and_skips_stopped_or_interactive_
 
 
 def test_node_module_event_is_available_to_notification_settings(notifications):
-    from gpu_platform_control.core.nodes.models import ComputeNode
-    from gpu_platform_control.core.notifications import event_labels
-    from gpu_platform_contracts.messages import CapabilityReport
-    from gpu_platform_contracts.texts import LocalizedText
+    from tenon_control.core.nodes.models import ComputeNode
+    from tenon_control.core.notifications import event_labels
+    from tenon_contracts.messages import CapabilityReport
+    from tenon_contracts.texts import LocalizedText
     user, channel = notifications
     descriptor = ModuleDescriptor(name='device', slot='gpu', side='node', version='1',
         events={'device.failure': LocalizedText(en='Device failure', zh_hans='设备故障')})
@@ -222,11 +222,11 @@ def test_node_module_event_is_available_to_notification_settings(notifications):
 
 
 def test_module_event_receipt_deduplicates_delivery_and_derives_task_owner(notifications):
-    from gpu_platform_contracts.events import ModuleEvent
-    from gpu_platform_contracts.texts import LocalizedText
-    from gpu_platform_control.core.events.ingest import ingest_events
-    from gpu_platform_control.core.events.models import EventReceipt
-    from gpu_platform_control.core.audit.models import AuditLog
+    from tenon_contracts.events import ModuleEvent
+    from tenon_contracts.texts import LocalizedText
+    from tenon_control.core.events.ingest import ingest_events
+    from tenon_control.core.events.models import EventReceipt
+    from tenon_control.core.audit.models import AuditLog
     user, channel = notifications
     task = make_task(user)
     descriptor = ModuleDescriptor(name='meter', slot='gpu', side='node', version='1',
@@ -246,10 +246,10 @@ def test_module_event_receipt_deduplicates_delivery_and_derives_task_owner(notif
 
 
 def test_module_event_cannot_target_task_owned_by_another_node(notifications):
-    from gpu_platform_contracts.events import ModuleEvent
-    from gpu_platform_control.core.events.ingest import ingest_events
-    from gpu_platform_control.core.nodes.models import ComputeNode
-    from gpu_platform_control.core.events.models import EventReceipt
+    from tenon_contracts.events import ModuleEvent
+    from tenon_control.core.events.ingest import ingest_events
+    from tenon_control.core.nodes.models import ComputeNode
+    from tenon_control.core.events.models import EventReceipt
     from django.core.exceptions import ValidationError
     user, channel = notifications
     task = make_task(user)
@@ -262,10 +262,10 @@ def test_module_event_cannot_target_task_owned_by_another_node(notifications):
 
 
 def test_control_module_event_reaches_durable_audit_and_active_administrators(notifications):
-    from gpu_platform_contracts.module import Module, ModuleContext
-    from gpu_platform_contracts.texts import LocalizedText
-    from gpu_platform_control.slots import bind_events
-    from gpu_platform_control.core.events.models import EventReceipt
+    from tenon_contracts.module import Module, ModuleContext
+    from tenon_contracts.texts import LocalizedText
+    from tenon_control.slots import bind_events
+    from tenon_control.core.events.models import EventReceipt
     user, channel = notifications
     user.is_staff = True
     user.save(update_fields=['is_staff'])

@@ -8,10 +8,10 @@ Start with one server and add execution servers later using the same cluster fil
 
 Use Ubuntu 22.04 or 24.04 on AMD64 or ARM64. Mount your data disks and install the driver for your accelerator before setup.
 
-From the repository root, copy the default configuration and install `platformctl`:
+From the repository root, copy the default configuration and install `tenonctl`:
 
 ```bash
-cp config/platform.default.yaml cluster.yaml
+cp config/tenon.default.yaml cluster.yaml
 sudo ./packages/installer/bootstrap.sh
 ```
 
@@ -30,31 +30,31 @@ Edit these settings in `cluster.yaml` before continuing:
 To build images locally on each target architecture and match the tags in `cluster.yaml`:
 
 ```bash
-docker build -f docker/control/Dockerfile -t gpu-platform-control:0.4.0 .
-docker build -f docker/panel/Dockerfile -t gpu-platform-panel:0.4.0 .
-docker build -f docker/node/Dockerfile -t gpu-platform-node:0.4.0 .
+docker build -f docker/control/Dockerfile -t tenon-control:0.4.0 .
+docker build -f docker/panel/Dockerfile -t tenon-panel:0.4.0 .
+docker build -f docker/node/Dockerfile -t tenon-node:0.4.0 .
 ```
 
 Validate, review the plan, and install:
 
 ```bash
-sudo platformctl validate --config cluster.yaml --host main
-sudo platformctl plan --config cluster.yaml --host main
-sudo platformctl install --config cluster.yaml --host main
+sudo tenonctl validate --config cluster.yaml --host main
+sudo tenonctl plan --config cluster.yaml --host main
+sudo tenonctl install --config cluster.yaml --host main
 ```
 
-The installer verifies module compatibility, prepares host infrastructure, initializes the database, and starts Docker Compose services. The default deployment directory is `/var/lib/gpu-platform/deploy/main` (override with `--output PATH`).
+The installer verifies module compatibility, prepares host infrastructure, initializes the database, and starts Docker Compose services. The default deployment directory is `/var/lib/tenon/deploy/main` (override with `--output PATH`).
 
-Open `http://YOUR_HOST:8000`, read `PLATFORM_INITIAL_ADMIN_PASSWORD` from the generated root-only `.env`, sign in as `admin`, and change the password. The standard environment image builds automatically once the node's build and registry services are ready.
+Open `http://YOUR_HOST:8000`, read `TENON_INITIAL_ADMIN_PASSWORD` from the generated root-only `.env`, sign in as `admin`, and change the password. The standard environment image builds automatically once the node's build and registry services are ready.
 
 For HTTPS, place a TLS reverse proxy in front of `panel` and set `parameters.https: true` and `parameters.public_origin` on the control host. See the [configuration reference](configuration.md) for reverse proxy, storage pool, cache, and sync tuning.
 
 ## Manage with Compose
 
 ```bash
-sudo docker compose -f /var/lib/gpu-platform/deploy/main/compose.yaml ps
-sudo docker compose -f /var/lib/gpu-platform/deploy/main/compose.yaml logs --tail 100
-sudo docker compose -f /var/lib/gpu-platform/deploy/main/compose.yaml up -d
+sudo docker compose -f /var/lib/tenon/deploy/main/compose.yaml ps
+sudo docker compose -f /var/lib/tenon/deploy/main/compose.yaml logs --tail 100
+sudo docker compose -f /var/lib/tenon/deploy/main/compose.yaml up -d
 ```
 
 Control hosts run `panel` (Nginx serving the Vue SPA and proxying `/api/` and `/healthz` to `web`), `web` (internal API service), `loop`, `links`, and `notifier` when notifications are configured. Execution hosts run `node` and selected module services such as `registry` and `builder`. Host-mounted state and data disks persist across container rebuilds.
@@ -76,9 +76,9 @@ hosts:
         options:
           host: 127.0.0.1
           ssh_port: 2201
-          ssh_user: gpu-platform
+          ssh_user: tenon
           identity: compute-a
-          key_directory: /var/lib/gpu-platform/ssh-keys
+          key_directory: /var/lib/tenon/ssh-keys
       entry:
         module: controller-forward
         options:
@@ -100,16 +100,16 @@ On an ARM64 Ascend 310P server, set `slots.gpu.module: ascend` and provide image
 Put all execution servers into maintenance mode and wait for active and queued tasks to finish or stop. On the control host:
 
 ```bash
-sudo platformctl upgrade --config cluster.yaml --host main
-sudo platformctl maintenance-report --config cluster.yaml --host main \
-  --output /tmp/platform-maintenance.json
+sudo tenonctl upgrade --config cluster.yaml --host main
+sudo tenonctl maintenance-report --config cluster.yaml --host main \
+  --output /tmp/tenon-maintenance.json
 ```
 
 Copy the maintenance report to each worker server through your administrative connection, then run:
 
 ```bash
-sudo platformctl upgrade --config cluster.yaml --host compute-a \
-  --maintenance-reports /tmp/platform-maintenance.json
+sudo tenonctl upgrade --config cluster.yaml --host compute-a \
+  --maintenance-reports /tmp/tenon-maintenance.json
 ```
 
 Maintenance reports must cover every configured server, match the cluster file, and be less than 60 seconds old. Generate a fresh report for each worker and remove the copied file afterward. Failed readiness checks stop the command before any service shuts down.

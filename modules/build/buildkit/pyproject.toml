@@ -3,13 +3,13 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "gpu-platform-build-buildkit"
+name = "tenon-build-buildkit"
 version = "0.4.0"
 requires-python = ">=3.10"
-dependencies = ["gpu-platform-contracts==0.4.0"]
+dependencies = ["tenon-contracts==0.4.0"]
 
-[project.entry-points."gpu_platform.slots.build"]
-"buildkit" = "gpu_platform_build_buildkit.module:Module"
+[project.entry-points."tenon.slots.build"]
+"buildkit" = "tenon_build_buildkit.module:Module"
 
 [tool.setuptools.packages.find]
 where = ["src"]

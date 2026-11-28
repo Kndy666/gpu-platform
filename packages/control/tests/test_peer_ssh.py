@@ -7,13 +7,13 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat,
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
-from gpu_platform_contracts.messages import Operation
-from gpu_platform_contracts.peer_ssh import FEATURE, PeerLease
-from gpu_platform_control.core.nodes.models import ComputeNode
-from gpu_platform_control.core.requests.models import ResourceRequest
-from gpu_platform_control.core.retention.models import ImageArtifact
-from gpu_platform_control.core.tasks.models import Workspace
-from gpu_platform_control.services.peer_ssh import authorize, cross_node, refresh_leases
+from tenon_contracts.messages import Operation
+from tenon_contracts.peer_ssh import FEATURE, PeerLease
+from tenon_control.core.nodes.models import ComputeNode
+from tenon_control.core.requests.models import ResourceRequest
+from tenon_control.core.retention.models import ImageArtifact
+from tenon_control.core.tasks.models import Workspace
+from tenon_control.services.peer_ssh import authorize, cross_node, refresh_leases
 
 pytestmark = pytest.mark.django_db
 
@@ -85,7 +85,7 @@ def test_lease_limits_task_access_and_uses_an_account_certificate(settings, tmp_
 
 
 def test_cross_node_requires_advertised_transport_capability(settings):
-    settings.PLATFORM_CLUSTER_CONFIG = {"hosts": {"main": {"roles": ["control", "node"]}}}
+    settings.TENON_CLUSTER_CONFIG = {"hosts": {"main": {"roles": ["control", "node"]}}}
     node = ComputeNode(name="main", capabilities={"features": {"workspace_ssh": True}},
                        last_seen=timezone.now() - timedelta(seconds=1))
     module = SimpleNamespace(descriptor=SimpleNamespace(provides={"port": {"tcp"}}))

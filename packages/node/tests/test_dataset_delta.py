@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from gpu_platform_node.datasets import Datasets
+from tenon_node.datasets import Datasets
 
 
 def prepare(sender, receiver, identifier="transfer", paths=None):

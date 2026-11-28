@@ -8,10 +8,10 @@ from unittest import TestCase
 from unittest.mock import patch
 
 
-import gpu_platform_runtime_k3s
+import tenon_runtime_k3s
 
 spec = importlib.util.spec_from_file_location(
-    "resource_view_installer", Path(gpu_platform_runtime_k3s.__file__).parent / "host/resource-view.py"
+    "resource_view_installer", Path(tenon_runtime_k3s.__file__).parent / "host/resource-view.py"
 )
 installer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(installer)
@@ -76,7 +76,7 @@ class ResourceViewInstallerTests(TestCase):
                 patch.object(installer.shutil, "which", return_value="/usr/bin/lxcfs"),
             ):
                 if valid:
-                    installer.install_lxcfs({"platform": {"workload_namespace": "gpu-workloads"}})
+                    installer.install_lxcfs({"platform": {"workload_namespace": "tenon-workloads"}})
                     self.assertIn(
                         ["apt-get", "install", "-y", "--allow-downgrades", "--no-install-recommends", package],
                         [call.args[0] for call in run.call_args_list],
@@ -86,7 +86,7 @@ class ResourceViewInstallerTests(TestCase):
                     )
                 else:
                     with self.assertRaises(RuntimeError):
-                        installer.install_lxcfs({"platform": {"workload_namespace": "gpu-workloads"}})
+                        installer.install_lxcfs({"platform": {"workload_namespace": "tenon-workloads"}})
                     self.assertEqual(run.call_count, 2)
 
     def test_valid_package_installs_during_idle_maintenance(self):
@@ -99,7 +99,7 @@ class ResourceViewInstallerTests(TestCase):
         pod = {"spec": {"volumes": [{"hostPath": {"path": "/var/lib/lxcfs"}}]}}
         with patch.object(installer, "run", return_value=json.dumps({"items": [pod]})) as run:
             with self.assertRaises(RuntimeError):
-                installer.require_idle_views({"platform": {"workload_namespace": "gpu-workloads"}})
+                installer.require_idle_views({"platform": {"workload_namespace": "tenon-workloads"}})
         self.assertEqual(run.call_count, 1)
 
 

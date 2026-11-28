@@ -3,18 +3,18 @@ from types import SimpleNamespace
 import pytest
 from django.contrib.auth import get_user_model
 from django.utils import timezone
-from gpu_platform_contracts.messages import CapabilityReport, NodeReport, Operation, TaskStatus
-from gpu_platform_contracts.module import ModuleDescriptor
-from gpu_platform_contracts.resources import ResourceDefinition, ResourceUsage
-from gpu_platform_contracts.texts import LocalizedText
-from gpu_platform_control.core.nodes.models import ComputeNode, StoragePool
-from gpu_platform_control.core.retention.models import ImageArtifact, VolumeAllocation
-from gpu_platform_control.core.requests.models import ResourceRequest
-from gpu_platform_control.core.tasks.models import Workspace
-from gpu_platform_control.core.quotas.models import ResourceReservation
-from gpu_platform_control.core.accounts.models import SSHKey
-from gpu_platform_control.loop.reconcile import Reconciler
-from gpu_platform_control.services.resources import register_capabilities
+from tenon_contracts.messages import CapabilityReport, NodeReport, Operation, TaskStatus
+from tenon_contracts.module import ModuleDescriptor
+from tenon_contracts.resources import ResourceDefinition, ResourceUsage
+from tenon_contracts.texts import LocalizedText
+from tenon_control.core.nodes.models import ComputeNode, StoragePool
+from tenon_control.core.retention.models import ImageArtifact, VolumeAllocation
+from tenon_control.core.requests.models import ResourceRequest
+from tenon_control.core.tasks.models import Workspace
+from tenon_control.core.quotas.models import ResourceReservation
+from tenon_control.core.accounts.models import SSHKey
+from tenon_control.loop.reconcile import Reconciler
+from tenon_control.services.resources import register_capabilities
 
 pytestmark = pytest.mark.django_db
 
@@ -99,9 +99,9 @@ def test_dispatch_sends_intent_and_commits_reported_state(execution):
 
 
 def test_rejected_build_does_not_block_task_dispatch(execution):
-    from gpu_platform_contracts.texts import Message
-    from gpu_platform_control.core.retention.models import ImageBuild
-    from gpu_platform_control.slots.gateway import NodeCommandError
+    from tenon_contracts.texts import Message
+    from tenon_control.core.retention.models import ImageBuild
+    from tenon_control.slots.gateway import NodeCommandError
 
     user, node, request, gateway = execution
     build = ImageBuild.objects.create(user=user, node=node, name="rejected", dockerfile="FROM scratch")
@@ -211,7 +211,7 @@ def test_dispatch_selects_current_home_after_an_earlier_home_was_deleted(executi
 
 
 def test_partial_node_report_does_not_repeat_offline_transition(execution):
-    from gpu_platform_control.core.audit.models import AuditLog
+    from tenon_control.core.audit.models import AuditLog
     user, node, request, gateway = execution
     original = gateway.request
     def dispatch(node, operation, **payload):
@@ -228,7 +228,7 @@ def test_partial_node_report_does_not_repeat_offline_transition(execution):
 
 
 def test_terminal_reports_are_acknowledged_after_commit_and_safe_to_repeat(execution, django_capture_on_commit_callbacks):
-    from gpu_platform_control.core.audit.models import AuditLog
+    from tenon_control.core.audit.models import AuditLog
     user, node, request, gateway = execution
     reconciler = Reconciler(node, gateway)
     reconciler.tick()

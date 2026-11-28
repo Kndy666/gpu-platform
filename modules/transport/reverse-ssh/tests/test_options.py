@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from gpu_platform_transport_reverse_ssh.module import Module
+from tenon_transport_reverse_ssh.module import Module
 
 
 @pytest.mark.parametrize("options", [

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpu_platform_contracts.host import HostOwnership
+from tenon_contracts.host import HostOwnership
 
 
 def context(tmp_path, runner=lambda *a, **k: None):

@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from gpu_platform_transport_reverse_ssh.install import install_host
+from tenon_transport_reverse_ssh.install import install_host
 
 
 def test_worker_ssh_account_receives_socket_group(tmp_path):
@@ -11,9 +11,9 @@ def test_worker_ssh_account_receives_socket_group(tmp_path):
     context = SimpleNamespace(state_directory=tmp_path, options={"ssh_user": "worker-login"},
         host={"roles": ["node"], "slots": {"transport": {"module": "reverse-ssh"}}, "parameters": {"socket_group": 14001}}, runner=runner)
     install_host(context)
-    assert ["groupadd", "--gid", "14001", "gpu-platform-sockets"] in commands
-    assert ["usermod", "--append", "--groups", "gpu-platform-sockets", "worker-login"] in commands
-    assert ["usermod", "--append", "--groups", "gpu-platform-state", "worker-login"] in commands
+    assert ["groupadd", "--gid", "14001", "tenon-sockets"] in commands
+    assert ["usermod", "--append", "--groups", "tenon-sockets", "worker-login"] in commands
+    assert ["usermod", "--append", "--groups", "tenon-state", "worker-login"] in commands
 
 
 def test_controller_private_key_is_accessible_only_to_service_identity(tmp_path):

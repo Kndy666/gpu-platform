@@ -6,10 +6,10 @@ from decimal import Decimal
 
 import pytest
 
-from gpu_platform_build_buildkit.module import Module
-from gpu_platform_contracts.module import ModuleContext
-from gpu_platform_contracts.slots.build import BuildSpec
-from gpu_platform_contracts.testing import BuildContract
+from tenon_build_buildkit.module import Module
+from tenon_contracts.module import ModuleContext
+from tenon_contracts.slots.build import BuildSpec
+from tenon_contracts.testing import BuildContract
 
 
 class Docker:
@@ -155,7 +155,7 @@ def test_build_deadline_reclaims_serial_executor(builder):
 
 def test_private_image_credentials_are_scoped_to_build_lifetime(builder):
     import base64
-    from gpu_platform_contracts.handoffs import Image
+    from tenon_contracts.handoffs import Image
 
     request = spec("private-source")
     request.images = [
@@ -189,7 +189,7 @@ def test_private_image_credentials_are_scoped_to_build_lifetime(builder):
 
 
 def test_conflicting_host_credentials_are_rejected(builder):
-    from gpu_platform_contracts.handoffs import Image
+    from tenon_contracts.handoffs import Image
 
     request = spec("conflicting")
     request.images = [
@@ -238,7 +238,7 @@ def test_ambiguous_launch_retains_reservation_until_executor_is_observed(tmp_pat
 def test_private_registry_mirror_preserves_from_and_scopes_tls_credentials(builder):
     import base64
     import tomllib
-    from gpu_platform_contracts.handoffs import Image
+    from tenon_contracts.handoffs import Image
 
     request = spec("mirrored-source")
     request.description = "FROM 127.0.0.1:5000/source:tag"
@@ -275,7 +275,7 @@ def test_private_registry_mirror_preserves_from_and_scopes_tls_credentials(build
     "mirrors", ["registry:5000", ["http://registry:5000"], ["registry/path"], ["registry:0"]]
 )
 def test_registry_mirror_authorities_are_validated_before_secret_files(builder, mirrors):
-    from gpu_platform_contracts.handoffs import Image
+    from tenon_contracts.handoffs import Image
 
     request = spec("invalid-mirror")
     request.images = [

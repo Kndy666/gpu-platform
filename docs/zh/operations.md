@@ -8,10 +8,10 @@
 
 准备 Ubuntu 22.04 或 24.04 系统（支持 AMD64 和 ARM64），提前挂载数据盘并安装加速卡驱动。
 
-在仓库根目录复制默认配置并安装 `platformctl`：
+在仓库根目录复制默认配置并安装 `tenonctl`：
 
 ```bash
-cp config/platform.default.yaml cluster.yaml
+cp config/tenon.default.yaml cluster.yaml
 sudo ./packages/installer/bootstrap.sh
 ```
 
@@ -30,31 +30,31 @@ sudo ./packages/installer/bootstrap.sh
 如需在目标架构本机构建镜像，可在对应架构主机上执行并在 `cluster.yaml` 中使用相同标签：
 
 ```bash
-docker build -f docker/control/Dockerfile -t gpu-platform-control:0.4.0 .
-docker build -f docker/panel/Dockerfile -t gpu-platform-panel:0.4.0 .
-docker build -f docker/node/Dockerfile -t gpu-platform-node:0.4.0 .
+docker build -f docker/control/Dockerfile -t tenon-control:0.4.0 .
+docker build -f docker/panel/Dockerfile -t tenon-panel:0.4.0 .
+docker build -f docker/node/Dockerfile -t tenon-node:0.4.0 .
 ```
 
 检查配置、预览安装计划并开始安装：
 
 ```bash
-sudo platformctl validate --config cluster.yaml --host main
-sudo platformctl plan --config cluster.yaml --host main
-sudo platformctl install --config cluster.yaml --host main
+sudo tenonctl validate --config cluster.yaml --host main
+sudo tenonctl plan --config cluster.yaml --host main
+sudo tenonctl install --config cluster.yaml --host main
 ```
 
-安装器会校验模块兼容性、准备主机基础环境、初始化数据库并启动 Docker Compose 服务。默认部署目录为 `/var/lib/gpu-platform/deploy/main`（可通过 `--output PATH` 修改）。
+安装器会校验模块兼容性、准备主机基础环境、初始化数据库并启动 Docker Compose 服务。默认部署目录为 `/var/lib/tenon/deploy/main`（可通过 `--output PATH` 修改）。
 
-打开 `http://YOUR_HOST:8000`，查看生成的仅 root 可读的 `.env` 中的 `PLATFORM_INITIAL_ADMIN_PASSWORD`，以 `admin` 登录并立即修改密码。构建与仓库服务就绪后，标准开发环境镜像会自动开始构建。
+打开 `http://YOUR_HOST:8000`，查看生成的仅 root 可读的 `.env` 中的 `TENON_INITIAL_ADMIN_PASSWORD`，以 `admin` 登录并立即修改密码。构建与仓库服务就绪后，标准开发环境镜像会自动开始构建。
 
 如需配置 HTTPS，可在 `panel` 前方放置外部 TLS 反向代理，并在控制主机上配置 `parameters.https: true` 与 `parameters.public_origin`。反向代理、存储池、缓存与定时同步详见[配置参考](configuration.md)。
 
 ## 使用 Compose 日常维护
 
 ```bash
-sudo docker compose -f /var/lib/gpu-platform/deploy/main/compose.yaml ps
-sudo docker compose -f /var/lib/gpu-platform/deploy/main/compose.yaml logs --tail 100
-sudo docker compose -f /var/lib/gpu-platform/deploy/main/compose.yaml up -d
+sudo docker compose -f /var/lib/tenon/deploy/main/compose.yaml ps
+sudo docker compose -f /var/lib/tenon/deploy/main/compose.yaml logs --tail 100
+sudo docker compose -f /var/lib/tenon/deploy/main/compose.yaml up -d
 ```
 
 控制主机运行 `panel`（Nginx 托管 Vue 面板并将 `/api/` 与 `/healthz` 反向代理至内部 `web`）、`web`（内部 API 服务）、`loop`、`links` 以及启用通知时的 `notifier`。执行主机运行 `node` 及 `registry`、`builder` 等模块服务。数据库、密钥与用户数据保存在宿主机挂载目录，容器重建后保持完好。
@@ -76,9 +76,9 @@ hosts:
         options:
           host: 127.0.0.1
           ssh_port: 2201
-          ssh_user: gpu-platform
+          ssh_user: tenon
           identity: compute-a
-          key_directory: /var/lib/gpu-platform/ssh-keys
+          key_directory: /var/lib/tenon/ssh-keys
       entry:
         module: controller-forward
         options:
@@ -100,16 +100,16 @@ hosts:
 先将所有执行服务器切换为维护模式，等待运行中和排队的任务结束或停止。在控制主机执行：
 
 ```bash
-sudo platformctl upgrade --config cluster.yaml --host main
-sudo platformctl maintenance-report --config cluster.yaml --host main \
-  --output /tmp/platform-maintenance.json
+sudo tenonctl upgrade --config cluster.yaml --host main
+sudo tenonctl maintenance-report --config cluster.yaml --host main \
+  --output /tmp/tenon-maintenance.json
 ```
 
 通过管理通道将维护报告复制到执行服务器后执行：
 
 ```bash
-sudo platformctl upgrade --config cluster.yaml --host compute-a \
-  --maintenance-reports /tmp/platform-maintenance.json
+sudo tenonctl upgrade --config cluster.yaml --host compute-a \
+  --maintenance-reports /tmp/tenon-maintenance.json
 ```
 
 维护报告必须覆盖全部已配置服务器、与当前集群配置一致且生成时间在 60 秒以内。每台执行服务器应使用最新导出的报告，完成后删除副本。就绪检查失败会在停止服务前中止操作。

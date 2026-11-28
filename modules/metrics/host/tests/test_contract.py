@@ -2,9 +2,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpu_platform_contracts.module import ModuleContext
-from gpu_platform_contracts.testing import MetricsContract
-from gpu_platform_metrics_host.module import Module
+from tenon_contracts.module import ModuleContext
+from tenon_contracts.testing import MetricsContract
+from tenon_metrics_host.module import Module
 
 
 @pytest.fixture
@@ -25,7 +25,7 @@ def test_numeric_measurements_keep_zero_and_exclude_status_flags(metrics):
 
 def test_device_labels_survive_typed_node_report(metrics):
     from datetime import datetime, timezone
-    from gpu_platform_contracts.messages import NodeReport
+    from tenon_contracts.messages import NodeReport
     metrics.sampler.sample = lambda: {"cpu": {"percent": None}, "disks": [{"name": "data-1", "total_gib": 2048}],
                                      "network": [{"name": "enp1s0.100", "rx_mib_s": 0}]}
     report = NodeReport(node_id="fixture", observed_at=datetime.now(timezone.utc), metrics=metrics.sample())

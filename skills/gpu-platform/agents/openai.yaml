@@ -1,4 +1,0 @@
-interface:
-  display_name: "Compute Resource Platform"
-  short_description: "Request environments and manage compute resources via API"
-  default_prompt: "Use $gpu-platform to request a development environment and return its connection settings."

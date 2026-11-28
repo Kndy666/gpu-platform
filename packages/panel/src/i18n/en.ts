@@ -1,6 +1,6 @@
 export default {
   app: {
-    name: "Compute Platform",
+    name: "Tenon",
     skipToContent: "Skip to main content",
     timezone: "Asia/Shanghai",
     loading: "Loading…",
@@ -204,7 +204,7 @@ export default {
     purposePlaceholder: "For example: Train ResNet baseline",
     sourceImage: "Start from an image",
     sourceEnv: "Run from a running dev environment",
-    sourceEnvHint: "After approval, the platform saves your dev environment as a temporary image, stops it to free its resources, and starts the batch job.",
+    sourceEnvHint: "After approval, Tenon saves your dev environment as a temporary image, stops it to free its resources, and starts the batch job.",
     image: "Image",
     sourceEnvironment: "Running dev environment",
     noImages: "No ready images on this node.",
@@ -486,7 +486,7 @@ export default {
       },
       proxy_socket: {
         label: "Proxy socket",
-        description: "Controller links proxy socket; defaults to PLATFORM_TRANSPORT_PROXY when set.",
+        description: "Controller links proxy socket; defaults to TENON_TRANSPORT_PROXY when set.",
       },
     },
   },

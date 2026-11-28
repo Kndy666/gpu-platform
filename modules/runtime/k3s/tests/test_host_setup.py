@@ -3,9 +3,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpu_platform_runtime_k3s.install import ASSETS, queue_objects
-from gpu_platform_runtime_k3s.install import registry_trust
-from gpu_platform_contracts.handoffs import RegistryTrust
+from tenon_runtime_k3s.install import ASSETS, queue_objects
+from tenon_runtime_k3s.install import registry_trust
+from tenon_contracts.handoffs import RegistryTrust
 
 
 def load_asset(name):
@@ -75,7 +75,7 @@ def test_optional_registry_and_custom_state_directory_use_provider_trust(tmp_pat
 
 
 def test_uninstall_removes_only_created_cluster_objects(tmp_path):
-    from gpu_platform_runtime_k3s.install import own_object, uninstall
+    from tenon_runtime_k3s.install import own_object, uninstall
     commands = []
 
     def run(args, **kwargs):
@@ -94,7 +94,7 @@ def test_uninstall_removes_only_created_cluster_objects(tmp_path):
 
 
 def test_helm_install_and_owned_uninstall_use_k3s_config_independent_of_caller(tmp_path, monkeypatch):
-    from gpu_platform_runtime_k3s.install import install_queue, uninstall
+    from tenon_runtime_k3s.install import install_queue, uninstall
 
     monkeypatch.setenv("KUBECONFIG", str(tmp_path / "unrelated-cluster.yaml"))
     monkeypatch.setenv("HOME", str(tmp_path / "no-default-kubeconfig"))
@@ -123,7 +123,7 @@ def test_workspace_runtime_uses_the_provider_executable():
 @pytest.mark.parametrize('runc_installed', [True, False])
 def test_host_setup_reuses_an_existing_oci_runtime(tmp_path, monkeypatch, runc_installed):
     from types import SimpleNamespace
-    from gpu_platform_runtime_k3s import install
+    from tenon_runtime_k3s import install
 
     class ClusterWait(Exception):
         pass
@@ -146,7 +146,7 @@ def test_host_setup_reuses_an_existing_oci_runtime(tmp_path, monkeypatch, runc_i
 
 
 def test_initial_cluster_readiness_waits_for_node_registration(monkeypatch):
-    from gpu_platform_runtime_k3s import install
+    from tenon_runtime_k3s import install
     results = iter([SimpleNamespace(returncode=1, stderr='no nodes registered'),
                     SimpleNamespace(returncode=0, stderr='')])
     sleeps = []
@@ -156,7 +156,7 @@ def test_initial_cluster_readiness_waits_for_node_registration(monkeypatch):
 
 
 def test_initial_cluster_readiness_has_a_deadline(monkeypatch):
-    from gpu_platform_runtime_k3s import install
+    from tenon_runtime_k3s import install
     ticks = iter([0, 181])
     monkeypatch.setattr(install.time, 'monotonic', lambda: next(ticks))
     with pytest.raises(RuntimeError):

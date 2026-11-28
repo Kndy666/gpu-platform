@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpu_platform_storage_rawfile.module import Module
+from tenon_storage_rawfile.module import Module
 
 
 def context(tmp_path, mount):

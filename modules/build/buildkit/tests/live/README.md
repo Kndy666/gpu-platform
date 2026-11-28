@@ -14,7 +14,7 @@ Use `--base-image`, `--builder-image`, and `--registry-image` to select test ima
 
 ```bash
 uv run python modules/build/buildkit/tests/live/smoke.py --enable-docker \
-  --environment-context modules/runtime/k3s/src/gpu_platform_runtime_k3s/images \
+  --environment-context modules/runtime/k3s/src/tenon_runtime_k3s/images \
   --environment-output /tmp/test-standard-environment.tar
 ```
 

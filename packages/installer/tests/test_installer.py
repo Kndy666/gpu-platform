@@ -4,14 +4,14 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-from gpu_platform_contracts.config import PlatformConfig
-from gpu_platform_contracts.module import Module, ModuleDescriptor
-from gpu_platform_installer.checks import CompatibilityError, validate
-from gpu_platform_installer.compose import merge_fragment
-from gpu_platform_installer.compose import render_compose
-from gpu_platform_installer.config import load_config, resolve_host
-from gpu_platform_installer.lifecycle import Installer
-from gpu_platform_installer.order import installation_order
+from tenon_contracts.config import PlatformConfig
+from tenon_contracts.module import Module, ModuleDescriptor
+from tenon_installer.checks import CompatibilityError, validate
+from tenon_installer.compose import merge_fragment
+from tenon_installer.compose import render_compose
+from tenon_installer.config import load_config, resolve_host
+from tenon_installer.lifecycle import Installer
+from tenon_installer.order import installation_order
 
 
 def implementation(slot, *, provides=None, accepts=None, requires=None, dependencies=None):
@@ -131,7 +131,7 @@ def test_single_host_always_runs_login_service_with_host_network(config, loader,
     assert links["command"][-1] == "links"
     assert links["image"] == services["web"]["image"]
     assert links["volumes"] == services["loop"]["volumes"]
-    assert links["environment"]["PLATFORM_CONFIG"] == services["loop"]["environment"]["PLATFORM_CONFIG"]
+    assert links["environment"]["TENON_CONFIG"] == services["loop"]["environment"]["TENON_CONFIG"]
 
 
 @pytest.mark.parametrize("roles", [["control"], ["control", "node"], ["node"]])
@@ -194,9 +194,9 @@ def test_installed_setup_fingerprint_survives_interpreter_restart(config, tmp_pa
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from gpu_platform_contracts.config import PlatformConfig, ModuleSelection
-from gpu_platform_contracts.module import ModuleDescriptor
-from gpu_platform_installer.lifecycle import Installer
+from tenon_contracts.config import PlatformConfig, ModuleSelection
+from tenon_contracts.module import ModuleDescriptor
+from tenon_installer.lifecycle import Installer
 
 config = PlatformConfig.model_validate_json(Path(sys.argv[1]).read_text())
 forms = {"image": {"archive", "directory", "reference", "layer"}}
@@ -260,7 +260,7 @@ def test_transport_requires_complete_handoffs_even_without_sync(config, loader, 
 
 
 def test_remote_entry_cannot_use_another_hosts_transport(config, loader, implementations):
-    from gpu_platform_contracts.config import HostConfig
+    from tenon_contracts.config import HostConfig
     config.hosts["remote"] = HostConfig.model_validate({"roles": ["node"], "slots": {
         "transport": {"module": "example"}, "entry": {"module": "example"}}})
     def scoped_loader(slot, name):
@@ -274,7 +274,7 @@ def test_remote_entry_cannot_use_another_hosts_transport(config, loader, impleme
 
 
 def worker_configuration(config):
-    from gpu_platform_contracts.config import HostConfig
+    from tenon_contracts.config import HostConfig
     config.hosts["worker"] = HostConfig.model_validate({"roles": ["node"], "slots": {
         "transport": {"module": "example"}, "entry": {"module": "example"}}})
     return config
@@ -343,7 +343,7 @@ def test_upgrade_reapplies_changed_host_configuration_only_after_stop(config, lo
 
 
 def test_duplicate_configuration_values_are_rejected(tmp_path):
-    from gpu_platform_installer.config import load_config
+    from tenon_installer.config import load_config
 
     config = tmp_path / "cluster.yaml"
     config.write_text("hosts:\n  main:\n    roles: [control, node]\ncluster:\n  public_host: first.test\n  public_host: second.test\n")
@@ -352,7 +352,7 @@ def test_duplicate_configuration_values_are_rejected(tmp_path):
 
 
 def test_bundled_defaults_keep_sqlite_with_custom_state_directory(tmp_path):
-    from gpu_platform_installer.config import load_config
+    from tenon_installer.config import load_config
 
     config = tmp_path / "cluster.yaml"
     config.write_text("cluster:\n  state_directory: /srv/cluster\n")
@@ -362,7 +362,7 @@ def test_bundled_defaults_keep_sqlite_with_custom_state_directory(tmp_path):
 
 
 def test_installation_handoffs_reach_consumers_after_providers(config, loader, implementations, tmp_path, monkeypatch):
-    import gpu_platform_installer.lifecycle as lifecycle
+    import tenon_installer.lifecycle as lifecycle
 
     monkeypatch.setattr(lifecycle, "prepare_docker", lambda _: None)
     monkeypatch.setattr(lifecycle, "configure_firewall", lambda _: None)
@@ -378,7 +378,7 @@ def test_installation_handoffs_reach_consumers_after_providers(config, loader, i
 
 
 def test_yaml_anchor_overrides_remain_supported():
-    from gpu_platform_installer.config import parse_yaml
+    from tenon_installer.config import parse_yaml
 
     value = parse_yaml("base: &base\n  enabled: true\ncopy:\n  <<: *base\n  enabled: false\n")
     assert value['base']['enabled'] is True
@@ -386,7 +386,7 @@ def test_yaml_anchor_overrides_remain_supported():
 
 
 def test_module_option_model_rejects_unknown_values_before_install(config, loader, implementations):
-    from gpu_platform_contracts.base import Contract
+    from tenon_contracts.base import Contract
     from pydantic import ValidationError
 
     class Options(Contract):

@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpu_platform_contracts.handoffs import GPURuntime
-from gpu_platform_contracts.module import HostContext
-from gpu_platform_gpu_ascend import install
+from tenon_contracts.handoffs import GPURuntime
+from tenon_contracts.module import HostContext
+from tenon_gpu_ascend import install
 
 
 def test_installer_publishes_runtime_and_preserves_operator_docker_configuration(tmp_path, monkeypatch):

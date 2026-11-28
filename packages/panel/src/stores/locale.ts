@@ -4,7 +4,7 @@ import { api } from "@/api/endpoints";
 import { setApiLocale } from "@/api/client";
 import { i18n, detectInitialLocale, type SupportedLocale } from "@/i18n";
 
-const STORAGE_KEY = "gpu-platform-locale";
+const STORAGE_KEY = "tenon-locale";
 
 export const useLocaleStore = defineStore("locale", () => {
   const current = ref<SupportedLocale>(detectInitialLocale());

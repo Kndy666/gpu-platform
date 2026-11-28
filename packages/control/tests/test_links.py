@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpu_platform_contracts.handoffs import LoginAddress, PortConnection
-from gpu_platform_control.loop import links as routes
+from tenon_contracts.handoffs import LoginAddress, PortConnection
+from tenon_control.loop import links as routes
 
 
 class Records:

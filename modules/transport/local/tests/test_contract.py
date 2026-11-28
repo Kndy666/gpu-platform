@@ -1,11 +1,11 @@
 import pytest
 
-from gpu_platform_contracts.module import ModuleContext
-from gpu_platform_contracts.testing import TransportContract
-from gpu_platform_contracts.testing.channels import echo_peer, protocol_peer
-from gpu_platform_transport_local.module import Module
+from tenon_contracts.module import ModuleContext
+from tenon_contracts.testing import TransportContract
+from tenon_contracts.testing.channels import echo_peer, protocol_peer
+from tenon_transport_local.module import Module
 
-pytest_plugins = ["gpu_platform_contracts.testing.fixtures"]
+pytest_plugins = ["tenon_contracts.testing.fixtures"]
 
 
 @pytest.fixture

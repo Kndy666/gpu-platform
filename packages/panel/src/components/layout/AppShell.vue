@@ -421,6 +421,9 @@ const userInitials = computed(() =>
             >
               <Menu class="size-5" aria-hidden="true" />
             </button>
+            <RouterLink to="/" class="shrink-0 lg:hidden" :aria-label="t('app.name')">
+              <BrandMark size="sm" />
+            </RouterLink>
             <span class="truncate text-sm font-medium text-muted">{{ currentSectionTitle }}</span>
           </div>
 

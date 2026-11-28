@@ -6,12 +6,12 @@ from django.contrib.auth import get_user_model
 from django.test import Client
 from django.utils import timezone
 
-from gpu_platform_contracts.messages import Operation
-from gpu_platform_control.core.image_lifecycle import collect_images, prepare_collection
-from gpu_platform_control.core.nodes.models import ComputeNode
-from gpu_platform_control.core.retention.models import ImageArtifact, PlatformSettings
-from gpu_platform_control.core.requests.models import ResourceRequest
-from gpu_platform_control.core.tasks.models import Workspace
+from tenon_contracts.messages import Operation
+from tenon_control.core.image_lifecycle import collect_images, prepare_collection
+from tenon_control.core.nodes.models import ComputeNode
+from tenon_control.core.retention.models import ImageArtifact, PlatformSettings
+from tenon_control.core.requests.models import ResourceRequest
+from tenon_control.core.tasks.models import Workspace
 
 pytestmark = pytest.mark.django_db
 

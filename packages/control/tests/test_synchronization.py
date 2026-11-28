@@ -1,10 +1,10 @@
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
-from gpu_platform_control.core.nodes.models import ComputeNode
-from gpu_platform_control.core.retention.models import ImageArtifact
-from gpu_platform_control.core.sync.models import SyncJob
-from gpu_platform_control.services.synchronization import request_image_sync, request_dataset_sync, run_sync
+from tenon_control.core.nodes.models import ComputeNode
+from tenon_control.core.retention.models import ImageArtifact
+from tenon_control.core.sync.models import SyncJob
+from tenon_control.services.synchronization import request_image_sync, request_dataset_sync, run_sync
 
 pytestmark = pytest.mark.django_db
 GIB = 1024**3
@@ -19,11 +19,11 @@ def transfer_data():
     capabilities = {"features": {"image_sync": True, "dataset_sync": True}}
     first = ComputeNode.objects.create(name="source", state="online", capabilities=capabilities)
     second = ComputeNode.objects.create(name="target", state="online", capabilities=capabilities)
-    from gpu_platform_contracts.messages import CapabilityReport
-    from gpu_platform_contracts.module import ModuleDescriptor
-    from gpu_platform_contracts.resources import ResourceDefinition, ResourceUsage
-    from gpu_platform_contracts.texts import LocalizedText
-    from gpu_platform_control.services.resources import register_capabilities
+    from tenon_contracts.messages import CapabilityReport
+    from tenon_contracts.module import ModuleDescriptor
+    from tenon_contracts.resources import ResourceDefinition, ResourceUsage
+    from tenon_contracts.texts import LocalizedText
+    from tenon_control.services.resources import register_capabilities
 
     for node in [first, second]:
         register_capabilities(
@@ -52,7 +52,7 @@ def transfer_data():
                 resources=ResourceUsage(total={"image_storage": 100}),
             ),
         )
-    from gpu_platform_control.core.quotas.models import ResourceQuota
+    from tenon_control.core.quotas.models import ResourceQuota
 
     ResourceQuota.objects.update_or_create(
         group=user.profile.group, resource_id="image_storage", defaults={"limit": 10}
@@ -74,7 +74,7 @@ def test_copy_accounting_includes_pending_jobs_and_is_idempotent(transfer_data):
     job = request_image_sync(user, image, second)
     assert request_image_sync(user, image, second).pk == job.pk
     third = ComputeNode.objects.create(name="other", state="online", capabilities=second.capabilities)
-    from gpu_platform_control.core.quotas.models import NodeResource
+    from tenon_control.core.quotas.models import NodeResource
 
     NodeResource.objects.create(node=third, resource_id="image_storage", total=100)
     with pytest.raises(ValidationError) as error:
@@ -140,7 +140,7 @@ def test_image_access_and_architecture_gate(transfer_data):
 
 def test_synchronization_catalog_and_jobs_follow_account_permissions(transfer_data):
     from django.test import Client
-    from gpu_platform_control.core.api_auth import issue_token
+    from tenon_control.core.api_auth import issue_token
 
     member, source, target, image = transfer_data
     other = get_user_model().objects.create_user("other-member")
@@ -194,8 +194,8 @@ def test_administrator_shared_image_sync_keeps_copy_shared(transfer_data):
 def test_sync_error_uses_selected_language_resolver_and_retains_code(transfer_data, monkeypatch):
     from django.test import Client
     from django.utils.translation import get_language
-    from gpu_platform_control.core.api_auth import issue_token
-    from gpu_platform_control.services import synchronization
+    from tenon_control.core.api_auth import issue_token
+    from tenon_control.services import synchronization
 
     user, _, target, image = transfer_data
     target.architecture = "arm64"
@@ -231,7 +231,7 @@ def test_dataset_transfer_requires_admin_and_relative_paths(transfer_data):
 
 
 def test_rejected_import_keeps_reservation_until_cleanup_is_confirmed(transfer_data):
-    from gpu_platform_control.services.synchronization import finish_cleanup
+    from tenon_control.services.synchronization import finish_cleanup
 
     user, first, second, image = transfer_data
     job = request_image_sync(user, image, second)
@@ -252,7 +252,7 @@ def test_rejected_import_keeps_reservation_until_cleanup_is_confirmed(transfer_d
 
 
 def test_uncertain_import_reuses_job_and_reservation(transfer_data):
-    from gpu_platform_control.services.synchronization import UncertainImport
+    from tenon_control.services.synchronization import UncertainImport
 
     user, first, second, image = transfer_data
     job = request_image_sync(user, image, second)
@@ -274,8 +274,8 @@ def test_configured_dataset_schedule_is_durable_and_interval_gated(transfer_data
     from datetime import timedelta
     from django.test import override_settings
     from django.utils import timezone
-    from gpu_platform_control.services.sync_policies import schedule_transfers
-    from gpu_platform_control.slots.configuration import cluster_config
+    from tenon_control.services.sync_policies import schedule_transfers
+    from tenon_control.slots.configuration import cluster_config
 
     user, source, target, image = transfer_data
     user.is_staff = user.is_superuser = True
@@ -294,7 +294,7 @@ def test_configured_dataset_schedule_is_durable_and_interval_gated(transfer_data
             }
         },
     }
-    with override_settings(PLATFORM_CLUSTER_CONFIG=config):
+    with override_settings(TENON_CLUSTER_CONFIG=config):
         cluster_config.cache_clear()
         try:
             now = timezone.now()
@@ -310,7 +310,7 @@ def test_configured_dataset_schedule_is_durable_and_interval_gated(transfer_data
 
 
 def test_image_accounting_includes_reserved_copies_during_other_operations(transfer_data):
-    from gpu_platform_control.core.quotas.images import allocated_bytes
+    from tenon_control.core.quotas.images import allocated_bytes
 
     user, first, second, image = transfer_data
     job = request_image_sync(user, image, second)
@@ -348,9 +348,9 @@ class BulkGateway:
         return node.name
 
     def request(self, node, operation, **payload):
-        from gpu_platform_contracts.messages import Operation
-        from gpu_platform_contracts.texts import Message
-        from gpu_platform_control.slots.gateway import NodeCommandError
+        from tenon_contracts.messages import Operation
+        from tenon_contracts.texts import Message
+        from tenon_control.slots.gateway import NodeCommandError
 
         self.commands.append((node.pk, operation, payload))
         if operation == Operation.IMAGE_EXPORT:
@@ -373,8 +373,8 @@ class BulkGateway:
 
 
 def test_bulk_transfer_polls_pending_operations_before_cleaning_streams(transfer_data):
-    from gpu_platform_contracts.messages import Operation
-    from gpu_platform_control.loop.transfers import Transfers
+    from tenon_contracts.messages import Operation
+    from tenon_control.loop.transfers import Transfers
 
     user, source, target, image = transfer_data
     job = request_image_sync(user, image, target)
@@ -391,8 +391,8 @@ def test_bulk_transfer_polls_pending_operations_before_cleaning_streams(transfer
 
 
 def test_uncertain_bulk_import_preserves_source_snapshot_and_reuses_target_stream(transfer_data):
-    from gpu_platform_contracts.messages import Operation
-    from gpu_platform_control.loop.transfers import Transfers
+    from tenon_contracts.messages import Operation
+    from tenon_control.loop.transfers import Transfers
 
     user, source, target, image = transfer_data
     job = request_image_sync(user, image, target)
@@ -409,8 +409,8 @@ def test_uncertain_bulk_import_preserves_source_snapshot_and_reuses_target_strea
 
 
 def test_pending_bulk_operation_has_a_deadline():
-    from gpu_platform_contracts.messages import Operation
-    from gpu_platform_control.slots.gateway import wait_for_result
+    from tenon_contracts.messages import Operation
+    from tenon_control.slots.gateway import wait_for_result
 
     gateway = BulkGateway()
     gateway.pending_exports = 10
@@ -433,7 +433,7 @@ def test_pending_bulk_operation_has_a_deadline():
 
 
 def test_independent_node_image_with_same_reference_does_not_block_retention(transfer_data):
-    from gpu_platform_control.core.image_lifecycle import in_use, request_image_deletion
+    from tenon_control.core.image_lifecycle import in_use, request_image_deletion
 
     user, source, target, image = transfer_data
     ImageArtifact.objects.create(
@@ -461,8 +461,8 @@ def test_independent_node_image_with_same_reference_does_not_block_retention(tra
 
 class FileGateway:
     def __init__(self, source_node, target_node, tmp_path):
-        from gpu_platform_node.commands import NodeEngine
-        from gpu_platform_node.datasets import Datasets
+        from tenon_node.commands import NodeEngine
+        from tenon_node.datasets import Datasets
 
         self.engines = {}
         self.sent = []
@@ -488,8 +488,8 @@ class FileGateway:
         return node.pk
 
     def request(self, node, operation, **payload):
-        from gpu_platform_contracts.messages import Command, Operation
-        from gpu_platform_control.slots.gateway import NodeCommandError
+        from tenon_contracts.messages import Command, Operation
+        from tenon_control.slots.gateway import NodeCommandError
 
         if operation == Operation.DATASETS_EXPORT:
             self.exports.append(dict(payload))
@@ -518,7 +518,7 @@ class FileGateway:
 
 
 def test_dataset_sync_transfers_files_verifies_and_cleans_metadata(transfer_data, tmp_path):
-    from gpu_platform_control.loop.transfers import Transfers
+    from tenon_control.loop.transfers import Transfers
 
     user, source, target, _ = transfer_data
     user.is_staff = True
@@ -541,7 +541,7 @@ def test_dataset_sync_transfers_files_verifies_and_cleans_metadata(transfer_data
 
 
 def test_dataset_sync_resumes_only_missing_file_bytes_after_connection_loss(transfer_data, tmp_path):
-    from gpu_platform_control.loop.transfers import Transfers
+    from tenon_control.loop.transfers import Transfers
 
     user, source, target, _ = transfer_data
     user.is_staff = True
@@ -578,8 +578,8 @@ def test_dataset_sync_resumes_only_missing_file_bytes_after_connection_loss(tran
 def test_sync_phase_distinguishes_preparation_transfer_and_application(
     transfer_data, state, transferred, total, phase
 ):
-    from gpu_platform_control.services.read_models import materialize
-    from gpu_platform_control.services.sync_api import sync_data
+    from tenon_control.services.read_models import materialize
+    from tenon_control.services.sync_api import sync_data
 
     user, source, target, _ = transfer_data
     job = SyncJob.objects.create(
@@ -598,7 +598,7 @@ def test_sync_phase_distinguishes_preparation_transfer_and_application(
 
 def test_file_transfer_limits_payload_bandwidth(transfer_data, tmp_path):
     import time
-    from gpu_platform_control.loop.transfers import Transfers
+    from tenon_control.loop.transfers import Transfers
     user, source, target, _ = transfer_data
     gateway = FileGateway(source, target, tmp_path)
     (gateway.engines[source.pk].datasets.root / 'item').write_bytes(b'123456')

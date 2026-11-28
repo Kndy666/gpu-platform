@@ -1,6 +1,6 @@
 export default {
   app: {
-    name: "计算资源平台",
+    name: "榫卯",
     skipToContent: "跳到主要内容",
     timezone: "北京时间",
     loading: "加载中…",
@@ -204,7 +204,7 @@ export default {
     purposePlaceholder: "例如：ResNet 基线训练",
     sourceImage: "从镜像启动",
     sourceEnv: "从运行中的开发环境转入",
-    sourceEnvHint: "通过审批后，平台会先将该开发环境保存为临时镜像并停止原环境释放资源，随后启动批处理任务。",
+    sourceEnvHint: "通过审批后，榫卯会先将该开发环境保存为临时镜像并停止原环境释放资源，随后启动批处理任务。",
     image: "镜像",
     sourceEnvironment: "运行中的开发环境",
     noImages: "该节点暂无可用镜像。",
@@ -486,7 +486,7 @@ export default {
       },
       proxy_socket: {
         label: "代理套接字",
-        description: "控制端 links 代理套接字路径；设置 PLATFORM_TRANSPORT_PROXY 时默认使用该值。",
+        description: "控制端 links 代理套接字路径；设置 TENON_TRANSPORT_PROXY 时默认使用该值。",
       },
     },
   },

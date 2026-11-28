@@ -6,7 +6,7 @@ export type SupportedLocale = "en" | "zh-hans";
 
 export function detectInitialLocale(): SupportedLocale {
   try {
-    const stored = localStorage.getItem("gpu-platform-locale");
+    const stored = localStorage.getItem("tenon-locale");
     if (stored === "en" || stored === "zh-hans") return stored;
   } catch {
     // Ignore storage access errors

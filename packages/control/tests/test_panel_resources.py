@@ -5,13 +5,13 @@ from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
 from django.test import Client
 
-from gpu_platform_control.core.nodes.models import ComputeNode
-from gpu_platform_control.core.quotas.models import RegisteredResource, NodeResource, ResourceQuota
-from gpu_platform_control.core.requests.models import ResourceRequest
-from gpu_platform_control.core.tasks.models import Workspace
-from gpu_platform_control.core.retention.models import ImageArtifact
-from gpu_platform_control.services import administration
-from gpu_platform_control.services.read_models import materialize
+from tenon_control.core.nodes.models import ComputeNode
+from tenon_control.core.quotas.models import RegisteredResource, NodeResource, ResourceQuota
+from tenon_control.core.requests.models import ResourceRequest
+from tenon_control.core.tasks.models import Workspace
+from tenon_control.core.retention.models import ImageArtifact
+from tenon_control.services import administration
+from tenon_control.services.read_models import materialize
 
 pytestmark = pytest.mark.django_db
 
@@ -50,7 +50,7 @@ def test_ssh_key_registration_returns_the_enabled_account_key():
     user = get_user_model().objects.create_user("key-owner")
     client = Client()
     client.force_login(user)
-    from gpu_platform_control.core.accounts.models import SSHKey
+    from tenon_control.core.accounts.models import SSHKey
     public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH3ys6jMEUPuJSpGJMBYoQq2XLNudnK1jhOLYa7LxolE fixture"
     response = client.post("/api/v1/keys", {"name": "fixture", "public_key": public_key},
                            content_type="application/json")
@@ -63,12 +63,12 @@ def test_ssh_key_registration_returns_the_enabled_account_key():
 def test_node_registration_persists_connection_in_cluster_configuration(tmp_path, settings, monkeypatch):
     import json
     import yaml
-    from gpu_platform_control.slots.configuration import cluster_config
-    from gpu_platform_control.slots.gateway import Gateway
-    settings.PLATFORM_CLUSTER_CONFIG = None
+    from tenon_control.slots.configuration import cluster_config
+    from tenon_control.slots.gateway import Gateway
+    settings.TENON_CLUSTER_CONFIG = None
     path = tmp_path / "cluster.yaml"
     path.write_text(yaml.safe_dump({"hosts": {"main": {"roles": ["control", "node"]}}}))
-    monkeypatch.setenv("PLATFORM_CONFIG", str(path))
+    monkeypatch.setenv("TENON_CONFIG", str(path))
     admin = get_user_model().objects.create_user("node-admin", is_staff=True)
     gateway = Gateway()
     result = administration.nodes(admin, values={"name": "new-worker", "architecture": "amd64",
@@ -92,12 +92,12 @@ def test_node_registration_persists_connection_in_cluster_configuration(tmp_path
 
 
 def test_request_defaults_follow_module_modes_and_batch_allocation_defaults():
-    from gpu_platform_control.services.catalog import request_options
-    from gpu_platform_control.services.resources import register_capabilities
-    from gpu_platform_contracts.messages import CapabilityReport
-    from gpu_platform_contracts.module import ModuleDescriptor
-    from gpu_platform_contracts.resources import ResourceDefinition, ResourceUsage
-    from gpu_platform_contracts.texts import LocalizedText
+    from tenon_control.services.catalog import request_options
+    from tenon_control.services.resources import register_capabilities
+    from tenon_contracts.messages import CapabilityReport
+    from tenon_contracts.module import ModuleDescriptor
+    from tenon_contracts.resources import ResourceDefinition, ResourceUsage
+    from tenon_contracts.texts import LocalizedText
     user = get_user_model().objects.create_user("mode-owner")
     user.profile.resource_limits = {"unlimited": True}
     user.profile.save(update_fields=["resource_limits"])
@@ -126,10 +126,10 @@ def test_request_defaults_follow_module_modes_and_batch_allocation_defaults():
 def test_notification_settings_validate_and_retain_the_delivery_secret(settings):
     from copy import deepcopy
     from django.core.exceptions import ValidationError
-    from gpu_platform_control.core.events.models import NotificationSettings
+    from tenon_control.core.events.models import NotificationSettings
 
-    settings.PLATFORM_CLUSTER_CONFIG = deepcopy(settings.PLATFORM_CLUSTER_CONFIG)
-    settings.PLATFORM_CLUSTER_CONFIG["control"] = {"notify": [{"module": "pushplus"}]}
+    settings.TENON_CLUSTER_CONFIG = deepcopy(settings.TENON_CLUSTER_CONFIG)
+    settings.TENON_CLUSTER_CONFIG["control"] = {"notify": [{"module": "pushplus"}]}
     user = get_user_model().objects.create_user("notify-admin", is_staff=True)
     push = {"action": "push", "events": ["ending_soon"], "reminder_minutes": 30}
     administration.approvals(user, values={**push, "events": []})
@@ -156,8 +156,8 @@ def test_notification_settings_validate_and_retain_the_delivery_secret(settings)
 def test_timeline_keeps_device_rows_and_maps_task_to_its_allocated_device():
     from datetime import timedelta
     from django.utils import timezone
-    from gpu_platform_control.core.nodes.models import SystemObservation
-    from gpu_platform_control.services.timeline import allocation_timeline
+    from tenon_control.core.nodes.models import SystemObservation
+    from tenon_control.services.timeline import allocation_timeline
     owner = get_user_model().objects.create_user("timeline-owner")
     node = ComputeNode.objects.create(name="main")
     SystemObservation.objects.create(node=node, name="gpu_inventory",
@@ -180,8 +180,8 @@ def test_timeline_keeps_device_rows_and_maps_task_to_its_allocated_device():
 
 def test_home_and_physical_storage_are_not_duplicate_member_quotas():
     from django.core.exceptions import ValidationError
-    from gpu_platform_control.core.quotas.accounting import normalize_request
-    from gpu_platform_control.services.catalog import member_options, group_options
+    from tenon_control.core.quotas.accounting import normalize_request
+    from tenon_control.services.catalog import member_options, group_options
     user = get_user_model().objects.create_user("home-owner", is_staff=True)
     node = ComputeNode.objects.create(name="main")
     for key, kind, requestable in [("storage", None, False), ("home_storage", "home", True),
@@ -200,7 +200,7 @@ def test_home_and_physical_storage_are_not_duplicate_member_quotas():
 @pytest.mark.parametrize("kind", [None, "home"])
 def test_physical_capacity_cannot_be_used_as_a_member_policy(kind):
     from django.core.exceptions import ValidationError
-    from gpu_platform_control.services.commands import normalized_policy
+    from tenon_control.services.commands import normalized_policy
     RegisteredResource.objects.create(key="capacity", unit="GiB", label={"en": "Capacity"},
         accounting="volume", requestable=False, volume_kind=kind)
     with pytest.raises(ValidationError):
@@ -211,9 +211,9 @@ def test_physical_capacity_cannot_be_used_as_a_member_policy(kind):
     ("home_quota_gib", "home_size_gib"), ("home_size_gib", "home_quota_gib"),
 ])
 def test_group_home_default_is_inherited_and_members_can_override_it(create_field, update_field):
-    from gpu_platform_control.core.accounts.models import UserGroup
-    from gpu_platform_control.services.commands import save_member
-    from gpu_platform_control.services.catalog import member_options
+    from tenon_control.core.accounts.models import UserGroup
+    from tenon_control.services.commands import save_member
+    from tenon_control.services.catalog import member_options
     actor = get_user_model().objects.create_user("group-owner", is_staff=True, is_superuser=True)
     client = Client()
     client.force_login(actor)
@@ -247,8 +247,8 @@ def test_group_home_default_is_inherited_and_members_can_override_it(create_fiel
 @pytest.mark.parametrize("size", [0, -1])
 def test_group_home_default_requires_positive_capacity(size):
     from django.core.exceptions import ValidationError
-    from gpu_platform_control.core.accounts.models import UserGroup
-    from gpu_platform_control.services.commands import save_group
+    from tenon_control.core.accounts.models import UserGroup
+    from tenon_control.services.commands import save_group
     actor = get_user_model().objects.create_user("group-owner", is_staff=True)
     group = UserGroup.objects.create(name="research")
     with pytest.raises(ValidationError):
@@ -259,8 +259,8 @@ def test_group_home_default_requires_positive_capacity(size):
 
 def test_unlimited_compute_keeps_work_and_image_capacity_limits():
     from django.core.exceptions import ValidationError
-    from gpu_platform_control.services.commands import save_group
-    from gpu_platform_control.core.quotas.accounting import normalize_request, check_image_quota
+    from tenon_control.services.commands import save_group
+    from tenon_control.core.quotas.accounting import normalize_request, check_image_quota
     actor = get_user_model().objects.create_user("capacity-admin", is_staff=True)
     node = ComputeNode.objects.create(name="main")
     for key, accounting, kind in [("cpu", "task", None), ("work_storage", "volume", "work"),

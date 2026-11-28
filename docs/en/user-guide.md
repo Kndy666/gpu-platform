@@ -72,7 +72,7 @@ When **Workspace SSH** is enabled on your servers, a running dev environment's *
 
 ## 6. Automation and preferences
 
-- **API & Agent skill** (**Account & access → API & Agent skill**): create Bearer tokens, open `/api/v1/docs`, or download `gpu-platform-skill.zip` for AI coding agents. See [API and Agent skill](api.md).
+- **API & Agent skill** (**Account & access → API & Agent skill**): create Bearer tokens, open `/api/v1/docs`, or download `tenon-skill.zip` for AI coding agents. See [API and Agent skill](api.md).
 - **Preferences** (**Account & access → Preferences**): switch between Light, Dark, and System themes, change language (English / Simplified Chinese), inspect your effective quotas, and configure personal notification channels if enabled.
 
 ## 7. Common questions

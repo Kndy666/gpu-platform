@@ -43,22 +43,22 @@ hosts:
 - **整卡算力（所申请每张卡均为 100%）**：容器直接使用预留设备上的原生 NVIDIA 驱动，保留单卡显存上限，并获得任务申请的全部 CPU 与系统内存。容器内使用 Rootless Docker 访问 GPU 需要整卡算力分配。
 - **切分算力（任意一张卡低于 100%）**：整项任务通过独立 GPU worker 与专用 MPS 服务执行 SM 切分与显存限制，worker 占用任务 CPU 与内存额度的四分之一，容器内 CUDA 与 NCCL 调用经 Pod 回环转发。worker 异常会在自身额度内恢复；切分模式不支持 NVSHMEM 对称内存。
 
-使用切分算力时需确保 K3s 可拉取 `ghcr.io/kndy666/gpu-platform-cuda-worker:0.4.0`，或通过 `slots.gpu.options.isolated_worker_image` 指定内部镜像地址。本地构建上下文位于 [modules/gpu/nvidia-mps/src/gpu_platform_gpu_nvidia_mps/images/Dockerfile](../../modules/gpu/nvidia-mps/src/gpu_platform_gpu_nvidia_mps/images/Dockerfile)。
+使用切分算力时需确保 K3s 可拉取 `ghcr.io/kndy666/tenon-cuda-worker:0.4.0`，或通过 `slots.gpu.options.isolated_worker_image` 指定内部镜像地址。本地构建上下文位于 [modules/gpu/nvidia-mps/src/tenon_gpu_nvidia_mps/images/Dockerfile](../../modules/gpu/nvidia-mps/src/tenon_gpu_nvidia_mps/images/Dockerfile)。
 
 ## 开发自定义模块
 
-1. 实现 [packages/contracts/src/gpu_platform_contracts/slots](../../packages/contracts/src/gpu_platform_contracts/slots) 中对应插槽的接口，可参考 [modules/auth/local/src/gpu_platform_auth_local/module.py](../../modules/auth/local/src/gpu_platform_auth_local/module.py)。
+1. 实现 [packages/contracts/src/tenon_contracts/slots](../../packages/contracts/src/tenon_contracts/slots) 中对应插槽的接口，可参考 [modules/auth/local/src/tenon_auth_local/module.py](../../modules/auth/local/src/tenon_auth_local/module.py)。
 2. 声明 `ModuleDescriptor`（包含插槽名、版本、支持的交接物形式、资源定义、事件与基于 Pydantic `Options(Contract)` 的参数 schema）。
 3. 通过 Python entry point 注册模块：
 
 ```toml
 [project]
-name = "gpu-platform-auth-directory"
+name = "tenon-auth-directory"
 version = "0.1.0"
 requires-python = ">=3.10"
-dependencies = ["gpu-platform-contracts==0.4.0"]
+dependencies = ["tenon-contracts==0.4.0"]
 
-[project.entry-points."gpu_platform.slots.auth"]
+[project.entry-points."tenon.slots.auth"]
 directory = "directory_auth.module:Module"
 ```
 
@@ -69,4 +69,4 @@ directory = "directory_auth.module:Module"
 - 使用 `ModuleContext` 获取主机标识、已校验选项和模块私有状态目录。
 - 按稳定资源键与单位注册资源，使配额与申请表单自动支持；保证重试幂等。
 - 使用 `HostOwnership` 记录模块新建的主机资源，确保卸载时只撤销模块自身变更并保留用户数据。
-- 继承 `gpu_platform_contracts.testing` 中对应的可复用契约套件（定义见 [suites.py](../../packages/contracts/src/gpu_platform_contracts/testing/suites.py)），并使用 `uv run lint-imports` 检查依赖边界。
+- 继承 `tenon_contracts.testing` 中对应的可复用契约套件（定义见 [suites.py](../../packages/contracts/src/tenon_contracts/testing/suites.py)），并使用 `uv run lint-imports` 检查依赖边界。

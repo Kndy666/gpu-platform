@@ -5,7 +5,7 @@ import tarfile
 
 import pytest
 
-from gpu_platform_runtime_k3s.oci import sanitize_snapshot
+from tenon_runtime_k3s.oci import sanitize_snapshot
 
 
 def archive_fixture(path, *, nested=False, corrupt=False):
@@ -22,10 +22,10 @@ def archive_fixture(path, *, nested=False, corrupt=False):
         "architecture": "amd64", "os": "linux",
         "config": {"Env": ["PATH=/usr/bin", "CUDA_HOME=/usr/local/cuda", "NVIDIA_VISIBLE_DEVICES=GPU-fixture",
                            "CUDA_VISIBLE_DEVICES=GPU-fixture", "CUDA_MPS_PIPE_DIRECTORY=/run/platform-mps",
-                           "PLATFORM_GPU_LEASE=private-lease-token", "PLATFORM_GPU_TASK=fixture-task-id"]},
+                           "TENON_GPU_LEASE=private-lease-token", "TENON_GPU_TASK=fixture-task-id"]},
         "rootfs": {"type": "layers", "diff_ids": [layer["digest"]]},
         "history": [{"created_by": "base image creation"},
-                    {"created_by": "ENV PLATFORM_GPU_LEASE=private-lease-token", "empty_layer": True}],
+                    {"created_by": "ENV TENON_GPU_LEASE=private-lease-token", "empty_layer": True}],
     }, "application/vnd.oci.image.config.v1+json")
     manifest = blob({"schemaVersion": 2, "mediaType": "application/vnd.oci.image.manifest.v1+json",
                      "config": config, "layers": [layer]}, "application/vnd.oci.image.manifest.v1+json")
@@ -91,8 +91,8 @@ def test_runtime_commits_supported_options_and_returns_only_sanitized_archive(tm
     import shutil
     from types import SimpleNamespace
 
-    from gpu_platform_contracts.module import ModuleContext
-    from gpu_platform_runtime_k3s.module import Module
+    from tenon_contracts.module import ModuleContext
+    from tenon_runtime_k3s.module import Module
 
     source = tmp_path / "committed.tar"
     archive_fixture(source)

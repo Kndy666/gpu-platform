@@ -4,12 +4,12 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from gpu_platform_contracts.config import PlatformConfig
-from gpu_platform_contracts.environment import StandardEnvironment
-from gpu_platform_contracts.messages import Command, MAX_MESSAGE_BYTES, Operation, Reply, encode_message, read_message
-from gpu_platform_contracts.resources import GPURequest, ResourceDefinition, ResourceQuotaRule, ResourceUsage
-from gpu_platform_contracts.texts import LocalizedText
-from gpu_platform_contracts.module import ModuleDescriptor
+from tenon_contracts.config import PlatformConfig
+from tenon_contracts.environment import StandardEnvironment
+from tenon_contracts.messages import Command, MAX_MESSAGE_BYTES, Operation, Reply, encode_message, read_message
+from tenon_contracts.resources import GPURequest, ResourceDefinition, ResourceQuotaRule, ResourceUsage
+from tenon_contracts.texts import LocalizedText
+from tenon_contracts.module import ModuleDescriptor
 
 
 def test_resource_quantities_reject_invalid_numbers():

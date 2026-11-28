@@ -31,7 +31,7 @@ flowchart TB
 | `packages/installer` | Python | 集群配置校验、主机环境准备、模块按依赖顺序安装与 Docker Compose 生成 |
 | `modules/<slot>/<implementation>` | Python | 各插槽的具体基础设施实现，通过 entry points 注册 |
 
-控制服务、节点框架和安装器只依赖 `contracts`，通过 `gpu_platform.slots.<slot>` entry points 加载具体模块。`import-linter` 持续检查 Python 包边界。
+控制服务、节点框架和安装器只依赖 `contracts`，通过 `tenon.slots.<slot>` entry points 加载具体模块。`import-linter` 持续检查 Python 包边界。
 
 ## 模块与交接物
 

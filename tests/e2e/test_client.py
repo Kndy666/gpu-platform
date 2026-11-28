@@ -10,7 +10,7 @@ from urllib.error import HTTPError
 from unittest.mock import Mock, patch
 
 spec = importlib.util.spec_from_file_location(
-    "platform_api_client", Path(__file__).resolve().parents[2] / "skills/gpu-platform/scripts/client.py"
+    "tenon_api_client", Path(__file__).resolve().parents[2] / "skills/tenon/scripts/client.py"
 )
 client_module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(client_module)
@@ -54,7 +54,7 @@ class APIClientTests(unittest.TestCase):
 
     def test_login_can_request_a_permanent_credential(self):
         with (
-            patch.dict(client_module.os.environ, {"GPU_PLATFORM_PASSWORD": "test-only"}),
+            patch.dict(client_module.os.environ, {"TENON_PASSWORD": "test-only"}),
             patch.object(
                 client_module.Client, "request", return_value={"data": {"expires_in": 0}}
             ) as request,

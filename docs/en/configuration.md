@@ -33,14 +33,14 @@ Forward `Host`, `X-Forwarded-For`, and `X-Forwarded-Proto: https` from the exter
 ## Storage pools and image pools
 
 - **Storage pools**: set `defaults.slots.storage.options.pools` (or per-host overrides) to mounted data disk paths for user home and work volumes. Mirror those paths under `slots.metrics.options.pools` to monitor disk usage on **Live load**.
-- **Image pools**: set `hosts.<node>.slots.registry.options.pools` to local pool names and absolute data-disk directories on separate mounted filesystems (for example `/data3/platform/images`). Zot binds each configured pool directory directly without an extra `images/` subdirectory.
+- **Image pools**: set `hosts.<node>.slots.registry.options.pools` to local pool names and absolute data-disk directories on separate mounted filesystems (for example `/data3/tenon/images`). Zot binds each configured pool directory directly without an extra `images/` subdirectory.
   - The first entry in `pools` is the default image pool, serving the Zot root route directly from its configured directory. Both existing images and newly pushed images assigned to the first pool are stored together there and keep their original pull references.
   - Each remaining pool stores image data directly in its configured directory and is served through the `/pool-<name>` route. New images select the pool with enough free space and the lowest share of that filesystem occupied by the user's images. Keep existing pool names and mounts intact for assigned images.
 
 ## Registry networking and default environment recipe
 
 - **Registry networking**: Zot defaults to `https://127.0.0.1:5000`. BuildKit uses the internal `registry:<port>` mirror with the same credentials and CA. Set registry `publish_address` for a custom interface, `build_mirrors` for custom builder networks, and runtime `registry_trust` for external registry CAs (relative paths resolve under `cluster.state_directory`).
-- **Default environment recipe**: `parameters.bootstrap_recipe` selects a controller-readable Dockerfile and `parameters.bootstrap_context` selects a builder context such as `trusted:environment`. Combined control+node hosts publish the bundled recipe automatically; dedicated control hosts need a readable recipe path. Run `python -m gpu_platform_control.manage bootstrap_workspace` to enqueue a bootstrap build manually.
+- **Default environment recipe**: `parameters.bootstrap_recipe` selects a controller-readable Dockerfile and `parameters.bootstrap_context` selects a builder context such as `trusted:environment`. Combined control+node hosts publish the bundled recipe automatically; dedicated control hosts need a readable recipe path. Run `python -m tenon_control.manage bootstrap_workspace` to enqueue a bootstrap build manually.
 
 ## Cache budgets and cleanup
 

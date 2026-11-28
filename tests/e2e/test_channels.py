@@ -7,13 +7,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from gpu_platform_contracts.messages import Command, Operation, Reply
-from gpu_platform_contracts.module import ModuleContext
-from gpu_platform_control.loop.links_proxy import Server as ProxyServer
-from gpu_platform_node.daemon import Server as NodeServer
-from gpu_platform_node.sync import Streams
-from gpu_platform_transport_local.module import Module as Local
-from gpu_platform_transport_reverse_ssh.module import Module as SSH
+from tenon_contracts.messages import Command, Operation, Reply
+from tenon_contracts.module import ModuleContext
+from tenon_control.loop.links_proxy import Server as ProxyServer
+from tenon_node.daemon import Server as NodeServer
+from tenon_node.sync import Streams
+from tenon_transport_local.module import Module as Local
+from tenon_transport_reverse_ssh.module import Module as SSH
 
 
 @contextmanager

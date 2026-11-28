@@ -2,13 +2,13 @@ from decimal import Decimal
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from gpu_platform_contracts.messages import CapabilityReport
-from gpu_platform_contracts.module import ModuleDescriptor
-from gpu_platform_contracts.resources import ResourceDefinition, ResourceUsage
-from gpu_platform_contracts.texts import LocalizedText
-from gpu_platform_control.core.nodes.models import ComputeNode
-from gpu_platform_control.core.quotas.models import ResourceQuota, ResourceReservation
-from gpu_platform_control.services.resources import register_capabilities, reserve_resources, release_resources, available_resources
+from tenon_contracts.messages import CapabilityReport
+from tenon_contracts.module import ModuleDescriptor
+from tenon_contracts.resources import ResourceDefinition, ResourceUsage
+from tenon_contracts.texts import LocalizedText
+from tenon_control.core.nodes.models import ComputeNode
+from tenon_control.core.quotas.models import ResourceQuota, ResourceReservation
+from tenon_control.services.resources import register_capabilities, reserve_resources, release_resources, available_resources
 
 pytestmark = pytest.mark.django_db
 
@@ -84,8 +84,8 @@ def test_capacity_accounts_for_other_owners(allocation):
 
 @pytest.fixture
 def generic_task():
-    from gpu_platform_control.core.accounts.models import SSHKey
-    from gpu_platform_control.core.retention.models import ImageArtifact
+    from tenon_control.core.accounts.models import SSHKey
+    from tenon_control.core.retention.models import ImageArtifact
     user = get_user_model().objects.create_user('task-owner')
     user.profile.approval_mode = 'manual'
     user.profile.save(update_fields=['approval_mode'])
@@ -112,8 +112,8 @@ def generic_task():
 
 
 def test_custom_resource_limits_apply_before_request_creation(generic_task):
-    from gpu_platform_control.services.commands import submit_task
-    from gpu_platform_control.core.requests.models import ResourceRequest
+    from tenon_control.services.commands import submit_task
+    from tenon_control.core.requests.models import ResourceRequest
     user, node, values = generic_task
     values['resource_quantities']['licenses'] = '7'
     with pytest.raises(ValidationError) as error:
@@ -128,7 +128,7 @@ def test_custom_resource_limits_apply_before_request_creation(generic_task):
 
 
 def test_explicit_zero_does_not_bypass_declared_minimum(generic_task):
-    from gpu_platform_control.services.commands import submit_task
+    from tenon_control.services.commands import submit_task
     user, node, values = generic_task
     values['resource_quantities']['licenses'] = 0
     with pytest.raises(ValidationError) as error:
@@ -137,7 +137,7 @@ def test_explicit_zero_does_not_bypass_declared_minimum(generic_task):
 
 
 def test_quota_patch_preserves_other_registered_limits(generic_task):
-    from gpu_platform_control.services.commands import save_group
+    from tenon_control.services.commands import save_group
     user, node, values = generic_task
     user.is_staff = user.is_superuser = True
     user.save(update_fields=['is_staff', 'is_superuser'])
@@ -160,14 +160,14 @@ def test_resource_metadata_conflicts_leave_existing_capacity_unchanged(allocatio
     with pytest.raises(ValidationError) as error:
         register_capabilities(second.pk, report)
     assert error.value.code == 'resource_definition_conflict'
-    from gpu_platform_control.core.quotas.models import NodeResource
+    from tenon_control.core.quotas.models import NodeResource
     assert NodeResource.objects.get(node=second, resource_id='licenses').total == 12
 
 
 def test_custom_allocation_group_enforces_item_and_total_limits(generic_task):
-    from gpu_platform_control.core.quotas.models import RegisteredResource, NodeResource
-    from gpu_platform_control.services.commands import submit_task
-    from gpu_platform_control.core.requests.models import ResourceRequest
+    from tenon_control.core.quotas.models import RegisteredResource, NodeResource
+    from tenon_control.services.commands import submit_task
+    from tenon_control.core.requests.models import ResourceRequest
     user, node, values = generic_task
     definition = RegisteredResource.objects.create(key='channels', unit='seat', label={'en': 'Channels'},
         integral=True, minimum=1, allocation_group='rack', per_allocation=True)
@@ -187,7 +187,7 @@ def test_custom_allocation_group_enforces_item_and_total_limits(generic_task):
 
 def test_api_custom_quota_patch_preserves_unspecified_group_and_member_limits(generic_task):
     from django.test import Client
-    from gpu_platform_control.core.api_auth import issue_token
+    from tenon_control.core.api_auth import issue_token
     user, node, values = generic_task
     user.is_staff = user.is_superuser = True
     user.save(update_fields=['is_staff', 'is_superuser'])

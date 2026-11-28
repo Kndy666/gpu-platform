@@ -4,12 +4,12 @@ import threading
 
 import pytest
 
-from gpu_platform_contracts.handoffs import PortConnection
-from gpu_platform_contracts.module import ModuleContext
-from gpu_platform_contracts.testing import EntryContract
-from gpu_platform_entry_controller_forward.module import Module
+from tenon_contracts.handoffs import PortConnection
+from tenon_contracts.module import ModuleContext
+from tenon_contracts.testing import EntryContract
+from tenon_entry_controller_forward.module import Module
 
-pytest_plugins = ["gpu_platform_contracts.testing.fixtures"]
+pytest_plugins = ["tenon_contracts.testing.fixtures"]
 
 
 class Echo(socketserver.BaseRequestHandler):

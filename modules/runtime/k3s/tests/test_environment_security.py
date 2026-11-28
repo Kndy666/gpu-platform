@@ -3,11 +3,11 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-import gpu_platform_runtime_k3s
-from gpu_platform_runtime_k3s.host.workspace_security import seccomp_profile
+import tenon_runtime_k3s
+from tenon_runtime_k3s.host.workspace_security import seccomp_profile
 
 
-path = Path(gpu_platform_runtime_k3s.__file__).parent / "host" / "workspace-runtime.py"
+path = Path(tenon_runtime_k3s.__file__).parent / "host" / "workspace-runtime.py"
 spec = importlib.util.spec_from_file_location("workspace_runtime_probe", path)
 runtime = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runtime)
@@ -47,6 +47,6 @@ def test_workspace_mounts_keep_kernel_restrictions_and_add_tun():
         {"allow": True, "type": "c", "major": 10, "minor": 200, "access": "rwm"},
     ]
     mounts = {mount["destination"]: mount for mount in result["mounts"]}
-    assert mounts["/run/platform-proc"]["type"] == "proc"
-    assert mounts["/run/platform-sys"]["type"] == "sysfs"
-    assert "ro" in mounts["/run/platform-sys"]["options"]
+    assert mounts["/run/tenon-proc"]["type"] == "proc"
+    assert mounts["/run/tenon-sys"]["type"] == "sysfs"
+    assert "ro" in mounts["/run/tenon-sys"]["options"]

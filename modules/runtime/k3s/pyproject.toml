@@ -3,13 +3,13 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "gpu-platform-runtime-k3s"
+name = "tenon-runtime-k3s"
 version = "0.4.0"
 requires-python = ">=3.10"
-dependencies = ["gpu-platform-contracts==0.4.0", "PyYAML>=6,<7"]
+dependencies = ["tenon-contracts==0.4.0", "PyYAML>=6,<7"]
 
-[project.entry-points."gpu_platform.slots.runtime"]
-"k3s" = "gpu_platform_runtime_k3s.module:Module"
+[project.entry-points."tenon.slots.runtime"]
+"k3s" = "tenon_runtime_k3s.module:Module"
 
 [tool.setuptools.packages.find]
 where = ["src"]

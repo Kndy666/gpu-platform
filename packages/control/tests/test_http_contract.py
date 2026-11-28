@@ -5,15 +5,15 @@ from django.contrib.auth import get_user_model
 from django.contrib.sessions.models import Session
 from django.test import Client
 
-from gpu_platform_contracts.messages import NodeReport
-from gpu_platform_control.core.api_auth import issue_token
-from gpu_platform_control.core.performance import record_performance
-from gpu_platform_control.core.nodes.models import ComputeNode
-from gpu_platform_control.core.nodes.models import SystemObservation
-from gpu_platform_control.core.quotas.models import NodeResource, RegisteredResource
-from gpu_platform_control.core.retention.models import ImageArtifact
-from gpu_platform_control.core.requests.models import ResourceRequest
-from gpu_platform_control.core.sync.models import SyncJob
+from tenon_contracts.messages import NodeReport
+from tenon_control.core.api_auth import issue_token
+from tenon_control.core.performance import record_performance
+from tenon_control.core.nodes.models import ComputeNode
+from tenon_control.core.nodes.models import SystemObservation
+from tenon_control.core.quotas.models import NodeResource, RegisteredResource
+from tenon_control.core.retention.models import ImageArtifact
+from tenon_control.core.requests.models import ResourceRequest
+from tenon_control.core.sync.models import SyncJob
 
 pytestmark = pytest.mark.django_db
 
@@ -204,8 +204,8 @@ def test_synchronization_listing_is_available_but_public_data_requires_admin(aut
 @pytest.mark.parametrize("used_bytes", [None, 0, 1024])
 def test_volume_usage_contract_preserves_unknown_and_measured_values(authenticated, used_bytes):
     from django.utils import timezone
-    from gpu_platform_control.core.nodes.models import StoragePool
-    from gpu_platform_control.core.retention.models import VolumeAllocation
+    from tenon_control.core.nodes.models import StoragePool
+    from tenon_control.core.retention.models import VolumeAllocation
 
     client, user = authenticated
     node = ComputeNode.objects.create(name="storage-node")

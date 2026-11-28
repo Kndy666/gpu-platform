@@ -29,7 +29,7 @@ Python 包之间的边界由 `import-linter` 强制检查；前端面板位于�
 
 ## 十个扩展插槽
 
-所有 Python 模块通过 `gpu_platform.slots.<slot>` entry points 注册：
+所有 Python 模块通过 `tenon.slots.<slot>` entry points 注册：
 
 | 插槽 | 职责 | 内置实现 |
 | --- | --- | --- |
