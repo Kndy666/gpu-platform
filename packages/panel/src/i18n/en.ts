@@ -1,6 +1,7 @@
 export default {
   app: {
     name: "Tenon",
+    tagline: "Compute & workspace platform",
     skipToContent: "Skip to main content",
     timezone: "Asia/Shanghai",
     loading: "Loading…",

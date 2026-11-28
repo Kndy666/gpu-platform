@@ -85,11 +85,12 @@ async function handleSubmit() {
 
     <main class="relative z-10 mx-auto my-auto w-full max-w-md px-4 py-8">
       <div class="mb-7 cursor-default select-none text-center">
-        <div class="mb-4 flex justify-center">
+        <div class="mb-3.5 flex justify-center">
           <BrandMark size="lg" />
         </div>
         <h1 class="font-serif text-ink">{{ t("app.name") }}</h1>
-        <p class="mt-2 text-sm text-muted">{{ t("auth.subtitle") }}</p>
+        <p class="mt-1 text-sm font-medium text-body">{{ t("app.tagline") }}</p>
+        <p class="mt-2 text-xs text-muted">{{ t("auth.subtitle") }}</p>
       </div>
 
       <form

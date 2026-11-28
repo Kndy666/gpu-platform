@@ -1,6 +1,7 @@
 export default {
   app: {
     name: "榫卯",
+    tagline: "算力与开发环境平台",
     skipToContent: "跳到主要内容",
     timezone: "北京时间",
     loading: "加载中…",

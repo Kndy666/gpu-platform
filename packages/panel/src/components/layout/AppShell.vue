@@ -162,9 +162,14 @@ const userInitials = computed(() =>
             class="flex min-w-0 items-center gap-2.5 text-ink no-underline"
           >
             <BrandMark size="md" />
-            <span class="truncate font-serif text-[1.0625rem] font-semibold leading-none tracking-tight text-ink">
-              {{ t("app.name") }}
-            </span>
+            <div class="min-w-0">
+              <span class="block truncate font-serif text-[1.0625rem] font-semibold leading-tight tracking-tight text-ink">
+                {{ t("app.name") }}
+              </span>
+              <span class="block truncate text-[11px] leading-tight text-muted">
+                {{ t("app.tagline") }}
+              </span>
+            </div>
           </RouterLink>
           <button
             type="button"
@@ -325,11 +330,16 @@ const userInitials = computed(() =>
             class="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-border-subtle bg-sidebar shadow-2xl focus:outline-none lg:hidden"
           >
             <div class="flex h-14 items-center justify-between border-b border-border-subtle px-4">
-              <div class="flex items-center gap-2.5">
+              <div class="flex min-w-0 items-center gap-2.5">
                 <BrandMark size="sm" />
-                <DialogTitle class="font-serif text-base font-semibold text-ink">
-                  {{ t("app.name") }}
-                </DialogTitle>
+                <div class="min-w-0">
+                  <DialogTitle class="truncate font-serif text-base font-semibold leading-tight text-ink">
+                    {{ t("app.name") }}
+                  </DialogTitle>
+                  <p class="truncate text-[11px] leading-tight text-muted">
+                    {{ t("app.tagline") }}
+                  </p>
+                </div>
               </div>
               <DialogClose as-child>
                 <button type="button" class="btn btn-ghost btn-sm px-2" :aria-label="t('app.close')">

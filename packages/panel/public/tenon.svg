@@ -1,5 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect x="1" y="1" width="30" height="30" rx="7" fill="#37251f" stroke="#b9755c" stroke-width="2" />
-  <path d="M6 8h9v6h5v4h-5v6H6z" fill="#f09978" />
-  <path d="M17 8h9v16h-9v-4h5v-8h-5z" fill="#f6e6cb" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <style>
+    .tenon { fill: #b85332; }
+    .mortise { fill: #262422; }
+    @media (prefers-color-scheme: dark) {
+      .tenon { fill: #d97757; }
+      .mortise { fill: #f2f0e9; }
+    }
+  </style>
+  <path class="tenon" d="M7 4.5H25A3 3 0 0 1 25 10.5H21Q19 10.5 19 12.5V17A2.5 2.5 0 0 1 16.5 19.5H15.5A2.5 2.5 0 0 1 13 17V12.5Q13 10.5 11 10.5H7A3 3 0 0 1 7 4.5Z" />
+  <path class="mortise" d="M4 16.5A3 3 0 0 1 10 16.5V20.5Q10 22.5 12 22.5H20Q22 22.5 22 20.5V16.5A3 3 0 0 1 28 16.5V23.5A4 4 0 0 1 24 27.5H8A4 4 0 0 1 4 23.5Z" />
 </svg>
