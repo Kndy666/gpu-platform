@@ -18,4 +18,4 @@ uv run python modules/build/buildkit/tests/live/smoke.py --enable-docker \
   --environment-output /tmp/test-standard-environment.tar
 ```
 
-`--environment-base` and `--apt-mirror` customize that build. The requested output archive is retained for a separate runtime check; remove it when finished. Inputs come from these explicit arguments, independently of platform configuration or databases.
+`--environment-base` and `--apt-mirror` customize that build. The requested output archive is retained for a separate runtime check; remove it when finished. Inputs come from these explicit arguments, independently of Tenon configuration or databases.

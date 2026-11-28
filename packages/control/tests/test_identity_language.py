@@ -59,8 +59,8 @@ def test_api_explicit_language_ignores_browser_language_cookie():
     from django.contrib.auth.models import AnonymousUser
     from tenon_control.core.accounts.middleware import UserLocaleMiddleware
     request = RequestFactory().get('/api/v1/resources', HTTP_ACCEPT_LANGUAGE='en')
-    request.COOKIES['django_language'] = 'zh-hans'
+    request.COOKIES['tenon_language'] = 'zh-hans'
     request.user = AnonymousUser()
     UserLocaleMiddleware(lambda _: None).process_request(request)
     assert request.LANGUAGE_CODE == 'en'
-    assert request.COOKIES['django_language'] == 'zh-hans'
+    assert request.COOKIES['tenon_language'] == 'zh-hans'

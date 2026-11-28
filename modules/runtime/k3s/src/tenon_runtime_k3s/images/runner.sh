@@ -47,16 +47,16 @@ for file in .bashrc .profile .bash_logout; do
 done
 mkdir -p /run/user
 docker_pid=''
-if [[ -x /opt/platform/docker.sh ]]; then
+if [[ -x /opt/tenon/docker.sh ]]; then
     export XDG_RUNTIME_DIR=/run/user/1000 DOCKER_HOST=unix:///run/user/1000/docker.sock
     export DOCKER_CONFIG=/run/user/1000/docker-client
-    mkdir -p /workspace/.platform
-    setsid /opt/platform/docker.sh >> /workspace/.platform/docker.log 2>&1 &
+    mkdir -p /workspace/.tenon
+    setsid /opt/tenon/docker.sh >> /workspace/.tenon/docker.log 2>&1 &
     docker_pid=$!
     for attempt in $(seq 1 60); do
         if docker info >/dev/null 2>&1; then break; fi
         if ! kill -0 "$docker_pid" 2>/dev/null || [[ "$attempt" == 60 ]]; then
-            tail -n 40 /workspace/.platform/docker.log >&2
+            tail -n 40 /workspace/.tenon/docker.log >&2
             kill -TERM -- "-$docker_pid" 2>/dev/null || true
             exit 71
         fi
@@ -150,11 +150,11 @@ if [[ "$TASK_MODE" == interactive ]]; then
     (( stopped == 0 )) || exit 143
     exit "$code"
 fi
-mkdir -p /workspace/.platform
+mkdir -p /workspace/.tenon
 cd "$TASK_DIRECTORY"
 setsid /bin/bash /run/tenon/command.sh \
-    > >(tee -a /workspace/.platform/stdout.log) \
-    2> >(tee -a /workspace/.platform/stderr.log >&2) &
+    > >(tee -a /workspace/.tenon/stdout.log) \
+    2> >(tee -a /workspace/.tenon/stderr.log >&2) &
 command_pid=$!
 set +e
 wait "$command_pid"
@@ -166,9 +166,9 @@ if (( stopped )); then
     code=143
 fi
 kill -TERM -- "-$command_pid" 2>/dev/null || true
-printf '{"exit_code":%d,"ended_at_unix":%s}\n' "$code" "$(date +%s)" > /workspace/.platform/result.json.tmp
-sync -f /workspace/.platform/result.json.tmp
-mv /workspace/.platform/result.json.tmp /workspace/.platform/result.json
+printf '{"exit_code":%d,"ended_at_unix":%s}\n' "$code" "$(date +%s)" > /workspace/.tenon/result.json.tmp
+sync -f /workspace/.tenon/result.json.tmp
+mv /workspace/.tenon/result.json.tmp /workspace/.tenon/result.json
 kill -TERM -- "-$ssh_pid" 2>/dev/null || true
 wait "$ssh_pid" 2>/dev/null
 shutdown_docker

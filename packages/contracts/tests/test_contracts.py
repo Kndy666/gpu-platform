@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from tenon_contracts.config import PlatformConfig
+from tenon_contracts.config import TenonConfig
 from tenon_contracts.environment import StandardEnvironment
 from tenon_contracts.messages import Command, MAX_MESSAGE_BYTES, Operation, Reply, encode_message, read_message
 from tenon_contracts.resources import GPURequest, ResourceDefinition, ResourceQuotaRule, ResourceUsage
@@ -47,8 +47,8 @@ def test_reply_error_invariant():
 
 def test_cluster_topology_validation():
     with pytest.raises(ValidationError):
-        PlatformConfig(hosts={"one": {"roles": ["node"]}})
-    config = PlatformConfig(hosts={"one": {"roles": ["control", "node"]}})
+        TenonConfig(hosts={"one": {"roles": ["node"]}})
+    config = TenonConfig(hosts={"one": {"roles": ["control", "node"]}})
     assert config.hosts["one"].roles == ["control", "node"]
 
 

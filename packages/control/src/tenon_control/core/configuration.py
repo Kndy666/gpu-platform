@@ -7,7 +7,7 @@ def base_config():
     configuration = cluster_config()
     control = next(host for host in configuration.hosts.values() if "control" in host.roles)
     return {
-        "platform": {
+        "tenon": {
             "public_host": configuration.cluster.public_host,
             "https_origin": control.parameters.get(
                 "https_origin", "https://" + configuration.cluster.public_host

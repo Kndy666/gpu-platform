@@ -16,7 +16,7 @@ class NotificationSettings(models.Model):
         return cls.objects.get_or_create(singleton=1)[0]
 
     class Meta:
-        db_table = 'portal_notificationsettings'
+        db_table = 'tenon_notificationsettings'
 
 class Notification(models.Model):
     recipient = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE)
@@ -38,14 +38,14 @@ class Notification(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        db_table = 'portal_notification'
+        db_table = 'tenon_notification'
         indexes = [models.Index(fields=['state', 'next_attempt_at'], name='notification_delivery_idx')]
 
 class EventReceipt(models.Model):
     source = models.CharField(max_length=255)
     event_id = models.UUIDField()
-    audit = models.OneToOneField('platform_audit.AuditLog', on_delete=models.PROTECT)
+    audit = models.OneToOneField('tenon_audit.AuditLog', on_delete=models.PROTECT)
 
     class Meta:
-        db_table = 'platform_eventreceipt'
+        db_table = 'tenon_eventreceipt'
         constraints = [models.UniqueConstraint(fields=['source', 'event_id'], name='unique_module_event')]

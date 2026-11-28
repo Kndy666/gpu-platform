@@ -34,7 +34,7 @@ npm run build
 先在独立开发状态目录下启动控制服务 API：
 
 ```bash
-export DJANGO_DEBUG=1 TENON_HTTPS=0
+export TENON_DEBUG=1 TENON_HTTPS=0
 export TENON_DATA="$PWD/runtime/development"
 export TENON_CONFIG="$PWD/config/tenon.default.yaml"
 export TENON_HOST=main

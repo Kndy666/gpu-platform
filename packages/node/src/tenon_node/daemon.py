@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-from tenon_contracts.config import HostConfig, PlatformConfig
+from tenon_contracts.config import HostConfig, TenonConfig
 from tenon_contracts.messages import Command, Operation, Reply, encode_message, read_message
 from tenon_contracts.texts import Message
 
@@ -112,7 +112,7 @@ def merge(base, override):
 
 def configured_engine(config_path: Path, host_name: str):
     data = yaml.safe_load(config_path.read_text())
-    config = PlatformConfig.model_validate(data)
+    config = TenonConfig.model_validate(data)
     host = HostConfig.model_validate(merge(data.get("defaults", {}), data["hosts"][host_name]))
     directory = Path(host.parameters.get("state_directory", config.cluster.state_directory))
     directory.mkdir(parents=True, exist_ok=True)

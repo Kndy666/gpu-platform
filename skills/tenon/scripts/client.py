@@ -27,7 +27,7 @@ class ClientError(Exception):
 class Client:
     def __init__(self, base, token=None):
         if not base:
-            raise ClientError({'error': 'url_missing', 'message': 'Set TENON_URL or pass --url with the platform site root.'})
+            raise ClientError({'error': 'url_missing', 'message': 'Set TENON_URL or pass --url with the Tenon site root.'})
         parts = urlsplit(base)
         if parts.scheme not in {'http', 'https'} or not parts.netloc or parts.username or parts.password or parts.path.rstrip('/') or parts.query or parts.fragment:
             raise ClientError({'error': 'invalid_url', 'message': 'TENON_URL must be a site root such as https://gpu.example.edu'})

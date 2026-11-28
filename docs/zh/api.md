@@ -7,7 +7,7 @@
 ## 认证方式
 
 - **脚本与 AI Agent**：在**账号与访问 → API 与 Agent 技能**中创建访问令牌，请求头携带 `Authorization: Bearer <token>`。
-- **浏览器控制台**：通过同源 Nginx 入口使用 HttpOnly Session Cookie（`GET /api/v1/auth/csrf`、`POST /api/v1/auth/session`、`DELETE /api/v1/auth/session`），写请求携带 `X-CSRFToken`。
+- **浏览器控制台**：通过同源 Nginx 入口使用 HttpOnly Session Cookie（`GET /api/v1/auth/csrf`、`POST /api/v1/auth/session`、`DELETE /api/v1/auth/session`），写请求携带 `X-Tenon-CSRF-Token`。
 
 使用 Bearer 令牌检查账号与权限：
 

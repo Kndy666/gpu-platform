@@ -6,7 +6,7 @@
 
 ## 认证与权限控制
 
-- **浏览器会话**：前端面板通过同源 Nginx 入口访问 `/api/v1/auth/session`，使用 HttpOnly Django Session Cookie 并在写操作上校验 `X-CSRFToken`。
+- **浏览器会话**：前端面板通过同源 Nginx 入口访问 `/api/v1/auth/session`，使用 HttpOnly Django Session Cookie 并在写操作上校验 `X-Tenon-CSRF-Token`。
 - **API 令牌**：脚本与 AI Agent 通过 `Authorization: Bearer <token>` 认证。携带无效 `Authorization` 请求头时一律返回 `401`，即使浏览器存在有效 Cookie 也不会回退放行。修改密码会使旧的 API 令牌失效，同时保持当前浏览器会话在线。
 - **角色与配额**：普通成员仅可管理自己的任务、私有镜像、SSH 密钥和令牌；管理员权限与算力配额相互独立。
 - **SSH 公钥**：在**账号与访问 → SSH 密钥**上传一次即可自动生效于全部服务器的开发环境并同步至运行中的环境。管理员使用自己的已启用公钥以目标环境的登录用户身份连接排查。
@@ -22,7 +22,7 @@
 | 镜像仓库（Zot） | 节点本地 TCP `5000`，启用 TLS 与按范围签发的凭据 |
 | K3s API | 宿主机回环 TCP `6443` |
 
-请将 `.env`、`DJANGO_SECRET_KEY`、节点 SSH 密钥及通知推送令牌保存在仅 root 可读的状态目录中。
+请将 `.env`、`TENON_SECRET_KEY`、节点 SSH 密钥及通知推送令牌保存在仅 root 可读的状态目录中。
 
 ## 工作负载与构建隔离
 

@@ -1,4 +1,4 @@
-"""Versioned contracts for resource platform extensions."""
+"""Versioned contracts for Tenon extensions."""
 
 from .module import API_VERSION, Module, ModuleContext, ModuleDescriptor
 

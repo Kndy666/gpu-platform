@@ -6,7 +6,7 @@ This guide covers daily work in the web panel: setting up SSH access, creating d
 
 ## 1. First-time setup
 
-1. Open your team's platform URL and sign in with the account provided by your administrator.
+1. Open your team's Tenon URL and sign in with the account provided by your administrator.
 2. Open **Account & access → Password** and update your initial password.
 3. Open **Account & access → SSH keys** and add your SSH public key (for example `~/.ssh/id_ed25519.pub`).
 
@@ -17,7 +17,7 @@ Enabled keys apply to all of your dev environments on every server. Adding or di
 | Task type | When to use it | How it ends |
 | --- | --- | --- |
 | **Dev environment** | Interactive coding, debugging, notebooks, or VS Code Remote-SSH | Stops automatically at the scheduled end time (or earlier if you stop or shorten it) |
-| **Batch job** | Long training runs, preprocessing, or evaluations | Runs until the command exits and records logs to `/workspace/.platform/` |
+| **Batch job** | Long training runs, preprocessing, or evaluations | Runs until the command exits and records logs to `/workspace/.tenon/` |
 
 ### Request a dev environment
 
@@ -40,7 +40,7 @@ On a running or scheduled dev environment's detail page:
 1. Go to **Batch jobs** and click **Submit batch job**.
 2. Choose either:
    - **Start from an image** to run a command in a clean saved image.
-   - **Run from a running dev environment** to reuse packages you installed interactively. After approval, the platform saves an internal temporary image, stops the dev environment to release its resources, and starts the batch job. The platform automatically deletes the temporary image after its retention period.
+   - **Run from a running dev environment** to reuse packages you installed interactively. After approval, Tenon saves an internal temporary image, stops the dev environment to release its resources, and starts the batch job. Tenon automatically deletes the temporary image after its retention period.
 3. Enter your shell command and submit.
 
 ## 3. Storage and files

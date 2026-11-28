@@ -62,7 +62,7 @@ def ingest_control_event(event, descriptor):
         task = ResourceRequest.objects.select_related('user').get(pk=event.task_id)
         target, recipients = str(task.pk), [task.user]
     else:
-        target = 'platform'
+        target = 'tenon'
         recipients = list(get_user_model().objects.filter(is_active=True, is_staff=True))
     row = AuditLog.objects.create(action=event.code, target=target,
         detail={**event.parameters, '_module': {'source': source, 'slot': descriptor.slot,

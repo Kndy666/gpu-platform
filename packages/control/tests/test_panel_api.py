@@ -36,7 +36,7 @@ def test_browser_session_lifecycle(member):
     sign_in = API + "auth/session"
     csrf = browser.get(API + "auth/csrf").json()["data"]["csrf_token"]
     assert browser.post(sign_in, credentials, content_type=JSON).json()["error"]["code"] == "csrf_failed"
-    browser.defaults["HTTP_X_CSRFTOKEN"] = csrf
+    browser.defaults["HTTP_X_TENON_CSRF_TOKEN"] = csrf
     assert (
         browser.post(sign_in, {**credentials, "password": "incorrect"}, content_type=JSON).status_code == 401
     )
@@ -51,7 +51,7 @@ def test_browser_session_lifecycle(member):
         denied = browser.get(API + "me", HTTP_AUTHORIZATION=header)
         assert denied.status_code == 401 and denied["WWW-Authenticate"] == "Bearer"
     assert browser.post(API + "auth/tokens", {}, content_type=JSON).status_code == 403
-    browser.defaults["HTTP_X_CSRFTOKEN"] = data["csrf_token"]
+    browser.defaults["HTTP_X_TENON_CSRF_TOKEN"] = data["csrf_token"]
     token = browser.post(API + "auth/tokens", {}, content_type=JSON).json()["data"]
     assert browser.get(API + "auth/tokens").json()["data"]["items"][0]["current"] is False
     assert browser.get(API + "auth/tokens/" + token["id"]).json()["data"]["token"] == token["token"]
@@ -71,7 +71,7 @@ def test_browser_session_lifecycle(member):
     )
     assert browser.get(API + "me").json()["data"]["id"] == member.pk
     assert Client(HTTP_AUTHORIZATION="Bearer " + token["token"]).get(API + "me").status_code == 401
-    assert browser.delete(sign_in, HTTP_X_CSRFTOKEN="").status_code == 403
+    assert browser.delete(sign_in, HTTP_X_TENON_CSRF_TOKEN="").status_code == 403
     assert browser.delete(sign_in).json()["data"]["signed_out"]
     assert browser.get(API + "me").status_code == 401
 
@@ -86,7 +86,7 @@ def test_admin_password_edit_keeps_only_own_browser_session(staff):
         API + f"admin/members/{staff.pk}",
         {"password": "rotated-passphrase"},
         content_type=JSON,
-        HTTP_X_CSRFTOKEN=csrf,
+        HTTP_X_TENON_CSRF_TOKEN=csrf,
     )
     assert response.status_code == 200
     assert browser.get(API + "me").json()["data"]["id"] == staff.pk
@@ -321,11 +321,11 @@ def test_openapi_describes_browser_security_and_api_contracts():
     paths = schema["paths"]
     password = paths[API + "me/password"]["post"]
     assert password["security"] == [{"BearerAuth": []}, {"SessionAuth": []}]
-    assert {p["name"] for p in password["parameters"]} >= {"X-CSRFToken"}
+    assert {p["name"] for p in password["parameters"]} >= {"X-Tenon-CSRF-Token"}
     assert paths[API + "auth/token"]["delete"]["security"] == [{"BearerAuth": []}]
     login = paths[API + "auth/session"]["post"]
     assert not login.get("security")
-    assert next(p for p in login["parameters"] if p["name"] == "X-CSRFToken")["required"]
+    assert next(p for p in login["parameters"] if p["name"] == "X-Tenon-CSRF-Token")["required"]
     assert {p["name"] for p in paths[API + "admin/usage/history"]["get"]["parameters"]} == {
         "from",
         "to",
@@ -340,7 +340,7 @@ def test_openapi_describes_browser_security_and_api_contracts():
     assert set(paths[image_path]) == {"get", "delete"}
     assert set(path for path in paths if path.startswith(image_path + "/")) == {image_path + "/sync"}
     delete = paths[image_path]["delete"]
-    assert {p["name"] for p in delete["parameters"]} >= {"Idempotency-Key", "X-CSRFToken"}
+    assert {p["name"] for p in delete["parameters"]} >= {"Idempotency-Key", "X-Tenon-CSRF-Token"}
     assert "requestBody" not in delete
     assert {status for status in delete["responses"] if status.startswith("2")} == {"200", "202"}
     image_schema = paths[image_path]["get"]["responses"]["200"]["content"]["application/json"]["schema"]

@@ -103,8 +103,7 @@ def event_labels(loader=load):
 
 
 def cipher():
-    # The key derivation context is part of the stored notification token format.
-    key = hashlib.sha256(("gpu-platform-push-v1:" + settings.SECRET_KEY).encode()).digest()
+    key = hashlib.sha256(("tenon-push-v1:" + settings.SECRET_KEY).encode()).digest()
     return Fernet(base64.urlsafe_b64encode(key))
 
 
@@ -221,7 +220,7 @@ def collect_long_batch_reminders(clock=timezone.now):
 
     if reminder_settings("long_batch") is None:
         return
-    threshold = timedelta(hours=config()["platform"]["batch_reminder_hours"])
+    threshold = timedelta(hours=config()["tenon"]["batch_reminder_hours"])
     requests = ResourceRequest.objects.select_for_update().filter(
         mode="batch", status="running", workspace__started_at__lte=clock() - threshold,
         workspace__ended_at__isnull=True, workspace__stop_requested=False,

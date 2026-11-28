@@ -230,7 +230,7 @@ def task_objects(task: TaskSpec, inputs: TaskInputs, options: dict, *, state_dir
         "restartPolicy": "Never",
         "runtimeClassName": options.get(
             "gpu_runtime_class" if inputs.gpu else "runtime_class",
-            "workspace-gpu" if inputs.gpu else "workspace",
+            "tenon-nvidia" if inputs.gpu else "tenon-runc",
         ),
         "automountServiceAccountToken": False,
         "serviceAccountName": "workspace",
@@ -277,7 +277,7 @@ def task_objects(task: TaskSpec, inputs: TaskInputs, options: dict, *, state_dir
         )
         # Workspace images expect registry authentication at this mount path.
         container["volumeMounts"].append(
-            {"name": "registry-auth", "mountPath": "/run/platform-registry", "readOnly": True}
+            {"name": "registry-auth", "mountPath": "/run/tenon-registry", "readOnly": True}
         )
         certificate = inputs.image.metadata.get("ca_certificate")
         if certificate:

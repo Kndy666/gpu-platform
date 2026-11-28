@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-from tenon_contracts.config import PlatformConfig
+from tenon_contracts.config import TenonConfig
 from tenon_contracts.module import Module, ModuleDescriptor
 from tenon_installer.checks import CompatibilityError, validate
 from tenon_installer.compose import merge_fragment
@@ -36,7 +36,7 @@ def implementations():
 
 @pytest.fixture
 def config(tmp_path):
-    return PlatformConfig.model_validate({
+    return TenonConfig.model_validate({
         "cluster": {"state_directory": str(tmp_path / "state")},
         "control": {"auth": {"module": "example"}},
         "defaults": {"slots": {slot: {"module": "example"} for slot in ("runtime", "storage", "registry")}},
@@ -148,7 +148,7 @@ def test_control_hosts_publish_the_panel_on_the_configured_port(config, tmp_path
     assert panel["ports"] == ["9012:80"] and "ports" not in services["web"]
     assert panel["depends_on"] == ["web"] and panel["init"] and panel["restart"] == "unless-stopped"
     assert panel["healthcheck"]["test"][-1] == "http://127.0.0.1/"
-    allowed_hosts = services["web"]["environment"]["DJANGO_ALLOWED_HOSTS"].split(",")
+    allowed_hosts = services["web"]["environment"]["TENON_ALLOWED_HOSTS"].split(",")
     assert {config.cluster.public_host, "localhost", "127.0.0.1", "web"} <= set(allowed_hosts)
 
 
@@ -194,11 +194,11 @@ def test_installed_setup_fingerprint_survives_interpreter_restart(config, tmp_pa
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from tenon_contracts.config import PlatformConfig, ModuleSelection
+from tenon_contracts.config import TenonConfig, ModuleSelection
 from tenon_contracts.module import ModuleDescriptor
 from tenon_installer.lifecycle import Installer
 
-config = PlatformConfig.model_validate_json(Path(sys.argv[1]).read_text())
+config = TenonConfig.model_validate_json(Path(sys.argv[1]).read_text())
 forms = {"image": {"archive", "directory", "reference", "layer"}}
 descriptor = ModuleDescriptor(name="example", slot="runtime", version="1.0", side="both",
                               provides=forms, accepts=forms, requires=forms)
@@ -357,7 +357,7 @@ def test_bundled_defaults_keep_sqlite_with_custom_state_directory(tmp_path):
     config = tmp_path / "cluster.yaml"
     config.write_text("cluster:\n  state_directory: /srv/cluster\n")
     resolved = load_config(config)
-    assert resolved.control.database["name"] == "control.sqlite3"
+    assert resolved.control.database["name"] == "tenon.sqlite3"
     assert resolved.defaults.parameters["network"]["private_ports"] == [6443, 10250]
 
 

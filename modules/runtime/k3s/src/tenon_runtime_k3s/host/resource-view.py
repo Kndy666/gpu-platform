@@ -40,7 +40,7 @@ def wait_for_resource_views(timeout=30):
 
 
 def require_idle_views(cfg):
-    raw = run(["k3s", "kubectl", "-n", cfg["platform"]["workload_namespace"], "get", "pods", "-o", "json"])
+    raw = run(["k3s", "kubectl", "-n", cfg["tenon"]["workload_namespace"], "get", "pods", "-o", "json"])
     root = RESOURCE_VIEW_ROOT.resolve()
     for pod in json.loads(raw)["items"]:
         if pod.get("status", {}).get("phase") in {"Succeeded", "Failed"}:

@@ -145,7 +145,7 @@ def save_member(actor, values, member_id=None):
             raise PermissionDenied
         member.is_staff = values['is_staff']
     if member.pk and (member.pk == actor.pk or member.is_superuser) and (not member.is_active or not member.is_staff):
-        raise ValidationError(_('The platform administrator account requires active administrator privileges.'))
+        raise ValidationError(_('The Tenon administrator account requires active administrator privileges.'))
     validate_login_name(member.username)
     password = values.get('password')
     if password:

@@ -96,7 +96,7 @@ onMounted(() => {
       </form>
 
       <section class="card h-fit space-y-3 p-6 lg:col-span-5">
-        <h2>{{ t("admin.platformInfo") }}</h2>
+        <h2>{{ t("admin.clusterNetwork") }}</h2>
         <dl class="space-y-2.5 text-sm">
           <div class="flex justify-between gap-2">
             <dt class="text-muted">{{ t("admin.publicHost") }}</dt>

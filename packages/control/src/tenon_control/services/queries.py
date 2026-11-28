@@ -1,4 +1,4 @@
-"""Portal read models consumed by both HTML views and the JSON API."""
+"""Panel read models consumed by both HTML views and the JSON API."""
 
 from django.utils.translation import gettext_lazy as tr
 from datetime import timedelta

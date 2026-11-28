@@ -1,4 +1,4 @@
-"""JSON API for the same operations and authorization rules as the portal."""
+"""JSON API for the same operations and authorization rules as the panel."""
 
 from django.utils.translation import gettext_lazy as tr
 from contextlib import nullcontext
@@ -52,7 +52,7 @@ from .boundary import NotFound
 from tenon_control.core.datasets import dataset_download, Download
 from tenon_control.core.image_lifecycle import request_image_deletion
 from tenon_control.core.audit.models import AuditLog
-from tenon_control.core.retention.models import EnvironmentSnapshot, ImageBuild, PlatformSettings, VolumeAllocation
+from tenon_control.core.retention.models import EnvironmentSnapshot, ImageBuild, TenonSettings, VolumeAllocation
 from tenon_control.core.requests.models import ResourceRequest
 from tenon_control.core.accounts.models import UserGroup, GROUP_QUOTA_FIELDS
 from tenon_control.core.services import (
@@ -127,7 +127,7 @@ def endpoint(*methods, staff=False, public=(), idempotent=False, authorize=None)
                             (request.method + " " + request.path + " " + key).encode()
                         ).hexdigest()
                         fingerprint = salted_hmac(
-                            "platform-api-idempotency",
+                            "tenon-api-idempotency",
                             json.dumps(data, sort_keys=True, ensure_ascii=False),
                         ).hexdigest()
                         get_user_model().objects.select_for_update().only("pk").get(pk=request.user.pk)
@@ -432,7 +432,7 @@ def task_data(req, detail=True, actor=None):
             source_environment_purpose=req.source_environment.purpose if req.source_environment_id else None,
             source_environment_name=req.source_environment.purpose if req.source_environment_id else None,
             volume=volume_data(volume) if volume else None,
-            log_directory="/workspace/.platform/" if req.mode == "batch" else None,
+            log_directory="/workspace/.tenon/" if req.mode == "batch" else None,
             can_stop=req.can_stop and (not bool(ws and ws.stop_requested)),
         )
     return data
@@ -908,7 +908,7 @@ def notification_settings(request):
             setattr(obj, key, value)
         obj.full_clean()
         obj.save()
-        audit(request.user, "push_settings_updated", "platform", enabled=obj.enabled, events=obj.events)
+        audit(request.user, "push_settings_updated", "tenon", enabled=obj.enabled, events=obj.events)
     return success(
         {
             "enabled": obj.enabled,
@@ -974,7 +974,7 @@ def logs(request, pk):
     tail = number(request.GET.get("tail"), 200, maximum=3000)
     result = Gateway().request(req.node, Operation.TASK_LOGS, task_id=str(req.pk), tail=tail)
     return success(
-        {"text": result["logs"], "available": True, "workspace_log_directory": "/workspace/.platform/"}
+        {"text": result["logs"], "available": True, "workspace_log_directory": "/workspace/.tenon/"}
     )
 
 
@@ -1387,7 +1387,7 @@ def audits(request):
 
 @endpoint("GET", "PATCH", staff=True)
 def recycling_settings(request):
-    obj = PlatformSettings.load()
+    obj = TenonSettings.load()
     if request.method == "PATCH":
         data = {name: getattr(obj, name) for name in ("workspace_retention_days", "snapshot_hours", "failed_snapshot_hours")}
         data.update(body(request, ("workspace_retention_days", "snapshot_hours", "failed_snapshot_hours")))
@@ -1397,8 +1397,8 @@ def recycling_settings(request):
             setattr(obj, key, value)
         obj.full_clean()
         obj.save()
-        audit(request.user, "recycle_settings_updated", "platform", **data)
-    cfg = config()["platform"]
+        audit(request.user, "recycle_settings_updated", "tenon", **data)
+    cfg = config()["tenon"]
     return success(
         {
             **{name: getattr(obj, name) for name in ("workspace_retention_days", "snapshot_hours", "failed_snapshot_hours")},

@@ -188,7 +188,7 @@ def task(actor, pk, *, values=None, query=None):
             "task": req,
             "ws": ws,
             "volume": volume,
-            "host": config()["platform"]["public_host"],
+            "host": config()["tenon"]["public_host"],
             "administrator_access": admin_access,
             "internal_ssh": internal_ssh,
             "internal_ssh_peers": peers(req, Gateway()) if internal_ssh else [],

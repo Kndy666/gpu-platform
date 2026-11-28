@@ -17,7 +17,7 @@ RUN cp /etc/apt/sources.list /tmp/official-sources.list \
     && passwd -d user \
     && printf '#1000 ALL=(ALL:ALL) NOPASSWD:ALL\n' > /etc/sudoers.d/tenon-user \
     && chmod 0440 /etc/sudoers.d/tenon-user && visudo -cf /etc/sudoers.d/tenon-user \
-    && mkdir -p /run/sshd /run/user /workspace /datasets /opt/platform \
+    && mkdir -p /run/sshd /run/user /workspace /datasets /opt/tenon \
     && chown user:user /run/user /workspace
 COPY vendor/ble-0.4.0-devel3.tar.xz /tmp/blesh.tar.xz
 COPY vendor/LICENSE.blesh /usr/share/blesh/LICENSE.md
@@ -47,10 +47,10 @@ RUN set -eu; \
     setcap cap_setgid=ep /usr/bin/newgidmap; \
     mv /tmp/official-sources.list /etc/apt/sources.list; \
     rm -rf /var/lib/apt/lists/* /var/lib/docker /var/lib/containerd
-COPY --chmod=755 runner.sh /opt/platform/runner.sh
-COPY --chmod=755 docker.sh /opt/platform/docker.sh
+COPY --chmod=755 runner.sh /opt/tenon/runner.sh
+COPY --chmod=755 docker.sh /opt/tenon/docker.sh
 USER 1000:1000
 ENV HOME=/home/user LANG=C.UTF-8
 WORKDIR /workspace
 EXPOSE 2222
-ENTRYPOINT ["/bin/bash", "/opt/platform/runner.sh", "/run/tenon/task.env"]
+ENTRYPOINT ["/bin/bash", "/opt/tenon/runner.sh", "/run/tenon/task.env"]

@@ -1,7 +1,7 @@
 from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
-from tenon_control.core.retention.models import PlatformSettings, VolumeAllocation
+from tenon_control.core.retention.models import TenonSettings, VolumeAllocation
 from tenon_control.core.requests.models import ResourceRequest
 from tenon_control.core.tasks.models import Workspace
 from tenon_control.core.accounts.models import UserProfile
@@ -43,8 +43,8 @@ def allocate_port(ws, occupied=()):
         return
     from tenon_control.slots.configuration import cluster_config
 
-    settings = PlatformSettings.load()
-    PlatformSettings.objects.select_for_update().get(pk=settings.pk)
+    settings = TenonSettings.load()
+    TenonSettings.objects.select_for_update().get(pk=settings.pk)
     start, end = cluster_config().cluster.ssh_ports
     used = set(Workspace.objects.exclude(ssh_port=None).values_list("ssh_port", flat=True)) | set(occupied)
     for port in range(start, end + 1):
@@ -92,11 +92,11 @@ def complete_cleanup(req):
     volume = work_volume(req)
     if volume is not None and not volume_in_use(volume, excluding=req.pk):
         VolumeAllocation.objects.filter(pk=volume.pk).update(
-            retain_until=now + timedelta(days=PlatformSettings.load().workspace_retention_days)
+            retain_until=now + timedelta(days=TenonSettings.load().workspace_retention_days)
         )
     if req.source_environment_id and volume is not None and volume.request_id == req.pk:
         original = work_volume(req.source_environment)
         if original.state not in {"deleting", "deleted"} and not volume_in_use(original, excluding=req.pk):
             VolumeAllocation.objects.filter(pk=original.pk).update(
-                retain_until=now + timedelta(days=PlatformSettings.load().workspace_retention_days)
+                retain_until=now + timedelta(days=TenonSettings.load().workspace_retention_days)
             )

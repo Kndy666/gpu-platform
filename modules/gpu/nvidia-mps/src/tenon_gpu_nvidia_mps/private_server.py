@@ -40,7 +40,7 @@ class PrivateServer:
             client_directory=CLIENT,
             ready_file="/tmp/worker-ready",
             mounts=[
-                {"source": str(self.route), "target": "/run/platform-mps"},
+                {"source": str(self.route), "target": "/run/tenon-mps"},
                 {"source": str(self.generation.parent), "target": "/run/worker-generation"},
                 {"source": str(self.requests), "target": "/run/worker-requests", "read_only": False},
             ],

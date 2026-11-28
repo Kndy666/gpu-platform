@@ -3,5 +3,5 @@ from django.apps import AppConfig
 
 class RetentionConfig(AppConfig):
     name = 'tenon_control.core.retention'
-    label = 'platform_retention'
+    label = 'tenon_retention'
     default_auto_field = 'django.db.models.BigAutoField'

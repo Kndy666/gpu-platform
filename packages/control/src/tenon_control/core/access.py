@@ -1,4 +1,4 @@
-"""Object visibility shared by the browser portal and Bearer API."""
+"""Object visibility shared by the panel and Bearer API."""
 
 from tenon_control.core.retention.models import ImageArtifact, VolumeAllocation
 from tenon_control.core.requests.models import ResourceRequest

@@ -84,10 +84,10 @@ class ControlConfig(Contract):
     groups: dict[str, dict[str, Any]] = Field(default_factory=dict)
     sync: SyncConfig = Field(default_factory=SyncConfig)
     metrics_history: MetricsHistoryConfig = Field(default_factory=MetricsHistoryConfig)
-    database: dict[str, Any] = Field(default_factory=lambda: {"engine": "sqlite", "name": "control.sqlite3"})
+    database: dict[str, Any] = Field(default_factory=lambda: {"engine": "sqlite", "name": "tenon.sqlite3"})
 
 
-class PlatformConfig(Contract):
+class TenonConfig(Contract):
     cluster: ClusterConfig = Field(default_factory=ClusterConfig)
     defaults: HostDefaults = Field(default_factory=HostDefaults)
     control: ControlConfig = Field(default_factory=ControlConfig)

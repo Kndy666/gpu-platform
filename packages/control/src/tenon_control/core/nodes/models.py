@@ -27,10 +27,10 @@ class ComputeNode(models.Model):
         return self.name
 
     class Meta:
-        db_table = 'portal_computenode'
+        db_table = 'tenon_computenode'
 
 class StoragePool(models.Model):
-    node = models.ForeignKey('platform_nodes.ComputeNode', on_delete=models.PROTECT, default=default_node_id)
+    node = models.ForeignKey('tenon_nodes.ComputeNode', on_delete=models.PROTECT, default=default_node_id)
     name = models.SlugField(verbose_name=tr('Name'))
     capacity_gib = models.PositiveBigIntegerField(default=0, verbose_name=tr('Total capacity GiB'))
     free_gib = models.PositiveBigIntegerField(default=0, verbose_name=tr('Free GiB'))
@@ -43,19 +43,19 @@ class StoragePool(models.Model):
         return self.name
 
     class Meta:
-        db_table = 'portal_storagepool'
+        db_table = 'tenon_storagepool'
         verbose_name = tr('Storage pool')
         verbose_name_plural = verbose_name
         constraints = [models.UniqueConstraint(fields=['node', 'name'], name='node_pool_name')]
 
 class SystemObservation(models.Model):
-    node = models.ForeignKey('platform_nodes.ComputeNode', on_delete=models.PROTECT, default=default_node_id)
+    node = models.ForeignKey('tenon_nodes.ComputeNode', on_delete=models.PROTECT, default=default_node_id)
     name = models.CharField(max_length=80, verbose_name=tr('Name'))
     data = models.JSONField(default=dict, verbose_name=tr("Latest readings"))
     observed_at = models.DateTimeField(auto_now=True, verbose_name=tr('Updated'))
 
     class Meta:
-        db_table = 'portal_systemobservation'
+        db_table = 'tenon_systemobservation'
         verbose_name = tr("Resource readings")
         verbose_name_plural = verbose_name
         constraints = [models.UniqueConstraint(fields=['node', 'name'], name='node_observation')]

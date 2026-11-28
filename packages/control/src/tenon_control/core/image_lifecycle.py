@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
-from tenon_control.core.retention.models import ImageArtifact, PlatformSettings
+from tenon_control.core.retention.models import ImageArtifact, TenonSettings
 from tenon_control.core.requests.models import ResourceRequest
 from tenon_control.core.tasks.models import Workspace
 from tenon_control.core.sync.models import SyncJob
@@ -60,7 +60,7 @@ def prepare_collection(pk):
     if not image.recycle_after:
         if not image.temporary:
             return None
-        settings = PlatformSettings.load()
+        settings = TenonSettings.load()
         failed = ResourceRequest.objects.filter(image=image, status="failed").exists()
         hours = settings.failed_snapshot_hours if failed else settings.snapshot_hours
         image.recycle_after = timezone.now() + timedelta(hours=hours)

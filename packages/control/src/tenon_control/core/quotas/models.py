@@ -23,37 +23,37 @@ class RegisteredResource(models.Model):
         return self.accounting != "volume" or self.volume_kind == "work"
 
     class Meta:
-        db_table = 'portal_registeredresource'
+        db_table = 'tenon_registeredresource'
 
 class NodeResource(models.Model):
-    node = models.ForeignKey('platform_nodes.ComputeNode', on_delete=models.CASCADE, related_name='resources')
-    resource = models.ForeignKey('platform_quotas.RegisteredResource', on_delete=models.PROTECT)
+    node = models.ForeignKey('tenon_nodes.ComputeNode', on_delete=models.CASCADE, related_name='resources')
+    resource = models.ForeignKey('tenon_quotas.RegisteredResource', on_delete=models.PROTECT)
     total = models.DecimalField(max_digits=28, decimal_places=10)
     used = models.DecimalField(max_digits=28, decimal_places=10, default=0)
     observed_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        db_table = 'portal_noderesource'
+        db_table = 'tenon_noderesource'
         constraints = [models.UniqueConstraint(fields=['node', 'resource'], name='unique_node_resource')]
 
 class ResourceQuota(models.Model):
     per_allocation_limit = models.DecimalField(max_digits=28, decimal_places=10, null=True)
-    group = models.ForeignKey('platform_accounts.UserGroup', on_delete=models.CASCADE, related_name='resource_quotas')
-    resource = models.ForeignKey('platform_quotas.RegisteredResource', on_delete=models.CASCADE)
+    group = models.ForeignKey('tenon_accounts.UserGroup', on_delete=models.CASCADE, related_name='resource_quotas')
+    resource = models.ForeignKey('tenon_quotas.RegisteredResource', on_delete=models.CASCADE)
     limit = models.DecimalField(max_digits=28, decimal_places=10, null=True)
 
     class Meta:
-        db_table = 'portal_resourcequota'
+        db_table = 'tenon_resourcequota'
         constraints = [models.UniqueConstraint(fields=['group', 'resource'], name='unique_group_resource_quota')]
 
 class ResourceReservation(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    node = models.ForeignKey('platform_nodes.ComputeNode', on_delete=models.PROTECT)
-    resource = models.ForeignKey('platform_quotas.RegisteredResource', on_delete=models.PROTECT)
+    node = models.ForeignKey('tenon_nodes.ComputeNode', on_delete=models.PROTECT)
+    resource = models.ForeignKey('tenon_quotas.RegisteredResource', on_delete=models.PROTECT)
     subject = models.CharField(max_length=200)
     amount = models.DecimalField(max_digits=28, decimal_places=10)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        db_table = 'portal_resourcereservation'
+        db_table = 'tenon_resourcereservation'
         constraints = [models.UniqueConstraint(fields=['owner', 'subject', 'resource'], name='unique_subject_resource')]

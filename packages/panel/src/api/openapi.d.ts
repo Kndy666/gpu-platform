@@ -4580,7 +4580,7 @@ export interface operations {
             query?: never;
             header: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken": string;
+                "X-Tenon-CSRF-Token": string;
             };
             path?: never;
             cookie?: never;
@@ -4706,7 +4706,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -5555,7 +5555,7 @@ export interface operations {
             header?: {
                 "Idempotency-Key"?: string | null;
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: string;
@@ -5805,7 +5805,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -6052,7 +6052,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: number;
@@ -6180,7 +6180,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: number;
@@ -6428,7 +6428,7 @@ export interface operations {
             header?: {
                 "Idempotency-Key"?: string | null;
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -6677,7 +6677,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: number;
@@ -7615,7 +7615,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -7916,7 +7916,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: string;
@@ -8213,7 +8213,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8812,7 +8812,7 @@ export interface operations {
             header?: {
                 "Idempotency-Key"?: string | null;
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -9113,7 +9113,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: number;
@@ -9564,7 +9564,7 @@ export interface operations {
             header?: {
                 "Idempotency-Key"?: string | null;
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -9717,7 +9717,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: number;
@@ -9868,7 +9868,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: number;
@@ -10178,7 +10178,7 @@ export interface operations {
             header?: {
                 "Idempotency-Key"?: string | null;
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -10931,7 +10931,7 @@ export interface operations {
             header?: {
                 "Idempotency-Key"?: string | null;
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: string;
@@ -11087,7 +11087,7 @@ export interface operations {
             header?: {
                 "Idempotency-Key"?: string | null;
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: string;
@@ -11216,7 +11216,7 @@ export interface operations {
             header?: {
                 "Idempotency-Key"?: string | null;
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: string;
@@ -11520,7 +11520,7 @@ export interface operations {
             header?: {
                 "Idempotency-Key"?: string | null;
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: string;
@@ -11676,7 +11676,7 @@ export interface operations {
             header?: {
                 "Idempotency-Key"?: string | null;
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: string;
@@ -12403,7 +12403,7 @@ export interface operations {
             header?: {
                 "Idempotency-Key"?: string | null;
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: string;
@@ -12537,7 +12537,7 @@ export interface operations {
             header?: {
                 "Idempotency-Key"?: string | null;
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: string;
@@ -12843,7 +12843,7 @@ export interface operations {
             header?: {
                 "Idempotency-Key"?: string | null;
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -13443,7 +13443,7 @@ export interface operations {
             header?: {
                 "Idempotency-Key"?: string | null;
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: string;
@@ -14310,7 +14310,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -14735,7 +14735,7 @@ export interface operations {
             header?: {
                 "Idempotency-Key"?: string | null;
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -15036,7 +15036,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: number;
@@ -15341,7 +15341,7 @@ export interface operations {
             header?: {
                 "Idempotency-Key"?: string | null;
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -15642,7 +15642,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: number;
@@ -15797,7 +15797,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path: {
                 pk: number;
@@ -16549,7 +16549,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -16852,7 +16852,7 @@ export interface operations {
             header?: {
                 "Idempotency-Key"?: string | null;
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -17005,7 +17005,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -17304,7 +17304,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
-                "X-CSRFToken"?: string | null;
+                "X-Tenon-CSRF-Token"?: string | null;
             };
             path?: never;
             cookie?: never;

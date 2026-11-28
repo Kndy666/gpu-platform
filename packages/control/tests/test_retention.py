@@ -9,7 +9,7 @@ from django.utils import timezone
 from tenon_contracts.messages import Operation
 from tenon_control.core.image_lifecycle import collect_images, prepare_collection
 from tenon_control.core.nodes.models import ComputeNode
-from tenon_control.core.retention.models import ImageArtifact, PlatformSettings
+from tenon_control.core.retention.models import ImageArtifact, TenonSettings
 from tenon_control.core.requests.models import ResourceRequest
 from tenon_control.core.tasks.models import Workspace
 
@@ -28,7 +28,7 @@ def saved_image():
 @pytest.mark.parametrize(("status", "hours"), [("succeeded", 3), ("failed", 7)])
 def test_image_retention_starts_after_confirmed_resource_release(saved_image, status, hours):
     owner, _, image = saved_image
-    settings = PlatformSettings.load()
+    settings = TenonSettings.load()
     settings.snapshot_hours = 3
     settings.failed_snapshot_hours = 7
     settings.save(update_fields=["snapshot_hours", "failed_snapshot_hours"])

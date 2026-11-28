@@ -315,7 +315,7 @@ class Module(GPU):
                 private = PrivateServer(self, identifier)
                 if private.exists():
                     raise RuntimeError("Private GPU server name already in use")
-                handoff.environment["CUDA_MPS_PIPE_DIRECTORY"] = "/run/platform-mps"
+                handoff.environment["CUDA_MPS_PIPE_DIRECTORY"] = "/run/tenon-mps"
                 private.handoff(handoff, allocation, Options(**self.context.options).isolated_worker_image)
             record = {
                 "task": task_id,

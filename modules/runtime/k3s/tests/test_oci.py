@@ -21,7 +21,7 @@ def archive_fixture(path, *, nested=False, corrupt=False):
     config = blob({
         "architecture": "amd64", "os": "linux",
         "config": {"Env": ["PATH=/usr/bin", "CUDA_HOME=/usr/local/cuda", "NVIDIA_VISIBLE_DEVICES=GPU-fixture",
-                           "CUDA_VISIBLE_DEVICES=GPU-fixture", "CUDA_MPS_PIPE_DIRECTORY=/run/platform-mps",
+                           "CUDA_VISIBLE_DEVICES=GPU-fixture", "CUDA_MPS_PIPE_DIRECTORY=/run/tenon-mps",
                            "TENON_GPU_LEASE=private-lease-token", "TENON_GPU_TASK=fixture-task-id"]},
         "rootfs": {"type": "layers", "diff_ids": [layer["digest"]]},
         "history": [{"created_by": "base image creation"},

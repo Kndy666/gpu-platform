@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.dateparse import parse_datetime
 
-TOKEN_PREFIX = "gpa_"
+TOKEN_PREFIX = "tenon_"
 TOKEN_SECONDS = 7 * 24 * 3600
 MAX_TOKEN_SECONDS = 36500 * 24 * 3600
 TOKEN_LIFETIMES = [
@@ -28,7 +28,7 @@ TOKEN_LIFETIMES = [
 
 
 def token_id(key):
-    return str(uuid.UUID(salted_hmac("api-token-id", key).hexdigest()[:32]))
+    return str(uuid.UUID(salted_hmac("tenon-api-token-id", key).hexdigest()[:32]))
 
 
 def issue_token(user, expires_in=TOKEN_SECONDS, name=""):

@@ -308,7 +308,7 @@ def _register(route, handler, summary, schema):
                         annotation=str if browser_login else str | None,
                         default=Header(
                             ... if browser_login else None,
-                            alias="X-CSRFToken",
+                            alias="X-Tenon-CSRF-Token",
                             description="Required for browser sessions. Use the token from /auth/csrf or /auth/session.",
                         ),
                     )

@@ -59,7 +59,7 @@ class ResourceViewInstallerTests(TestCase):
             (root / "patches/lxcfs-packages.json").write_text(
                 json.dumps(
                     {
-                        "version": "5.0.0-0ubuntu2+platform2",
+                        "version": "5.0.0-0ubuntu2+tenon2",
                         "packages": {"arm64": {"file": "fix.deb", "sha256": digest}},
                     }
                 )
@@ -76,7 +76,7 @@ class ResourceViewInstallerTests(TestCase):
                 patch.object(installer.shutil, "which", return_value="/usr/bin/lxcfs"),
             ):
                 if valid:
-                    installer.install_lxcfs({"platform": {"workload_namespace": "tenon-workloads"}})
+                    installer.install_lxcfs({"tenon": {"workload_namespace": "tenon-workloads"}})
                     self.assertIn(
                         ["apt-get", "install", "-y", "--allow-downgrades", "--no-install-recommends", package],
                         [call.args[0] for call in run.call_args_list],
@@ -86,7 +86,7 @@ class ResourceViewInstallerTests(TestCase):
                     )
                 else:
                     with self.assertRaises(RuntimeError):
-                        installer.install_lxcfs({"platform": {"workload_namespace": "tenon-workloads"}})
+                        installer.install_lxcfs({"tenon": {"workload_namespace": "tenon-workloads"}})
                     self.assertEqual(run.call_count, 2)
 
     def test_valid_package_installs_during_idle_maintenance(self):
@@ -99,7 +99,7 @@ class ResourceViewInstallerTests(TestCase):
         pod = {"spec": {"volumes": [{"hostPath": {"path": "/var/lib/lxcfs"}}]}}
         with patch.object(installer, "run", return_value=json.dumps({"items": [pod]})) as run:
             with self.assertRaises(RuntimeError):
-                installer.require_idle_views({"platform": {"workload_namespace": "tenon-workloads"}})
+                installer.require_idle_views({"tenon": {"workload_namespace": "tenon-workloads"}})
         self.assertEqual(run.call_count, 1)
 
 
@@ -111,7 +111,7 @@ def test_running_host_path_resource_views_block_service_changes(path):
            'containers': [{'name': 'environment', 'volumeMounts': [{'name': 'views', 'mountPath': '/proc/meminfo', 'subPath': 'lxcfs/proc/meminfo'}]}]}}
     with patch.object(installer, 'run', return_value=json.dumps({'items': [pod]})) as run:
         with pytest.raises(RuntimeError):
-            installer.require_idle_views({'platform': {'workload_namespace': 'workloads'}})
+            installer.require_idle_views({'tenon': {'workload_namespace': 'workloads'}})
     assert run.call_count == 1
 
 
@@ -122,13 +122,13 @@ def test_running_host_path_resource_views_block_service_changes(path):
 def test_finished_or_unrelated_mounts_do_not_block_resource_view_maintenance(phase, path):
     pod = {'status': {'phase': phase}, 'spec': {'volumes': [{'hostPath': {'path': path}}]}}
     with patch.object(installer, 'run', return_value=json.dumps({'items': [pod]})):
-        installer.require_idle_views({'platform': {'workload_namespace': 'workloads'}})
+        installer.require_idle_views({'tenon': {'workload_namespace': 'workloads'}})
 
 
 def test_source_built_approved_package_can_replace_newer_distribution_version(tmp_path):
     (tmp_path / 'patches').mkdir()
     (tmp_path / 'patches/lxcfs-packages.json').write_text(json.dumps({
-        'version': '5.0.0-0ubuntu2+platform2', 'packages': {},
+        'version': '5.0.0-0ubuntu2+tenon2', 'packages': {},
     }))
     (tmp_path / 'os-release').write_text('VERSION_ID="24.04"\n')
 
@@ -140,11 +140,11 @@ def test_source_built_approved_package_can_replace_newer_distribution_version(tm
 
     with patch.object(installer, 'ROOT', tmp_path), patch.object(installer, 'Path', side_effect=path), \
             patch.object(installer, 'run', side_effect=output) as run:
-        installer.install_lxcfs({'platform': {'workload_namespace': 'workloads'}})
+        installer.install_lxcfs({'tenon': {'workload_namespace': 'workloads'}})
     commands = [call.args[0] for call in run.call_args_list]
     inspection = next(index for index, command in enumerate(commands) if command[0] == 'k3s')
     build = next(index for index, command in enumerate(commands) if command[0] == tmp_path / 'build-resource-view.sh')
     install = next(index for index, command in enumerate(commands) if command[0] == 'apt-get')
     assert inspection < build < install
     assert '--allow-downgrades' in commands[install]
-    assert commands[install][-1].name == 'lxcfs_5.0.0-0ubuntu2+platform2_amd64.deb'
+    assert commands[install][-1].name == 'lxcfs_5.0.0-0ubuntu2+tenon2_amd64.deb'

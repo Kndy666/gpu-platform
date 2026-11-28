@@ -8,7 +8,7 @@ export interface PageResult<T> {
   next_page: number | null;
 }
 
-export interface PlatformFeatures {
+export interface TenonFeatures {
   public_datasets: boolean;
   synchronization: boolean;
   notifications: boolean;
@@ -60,7 +60,7 @@ export interface UserProfile {
     gpu_compute_percent: number;
     gpu_memory_gib: number;
   };
-  features?: PlatformFeatures;
+  features?: TenonFeatures;
   pending_approval_count?: number;
   language?: string;
   default_language?: string;

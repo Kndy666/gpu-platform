@@ -20,7 +20,7 @@ describe("API client contract", () => {
     setCsrfToken("");
     setApiLocale("en");
     setUnauthorizedHandler(() => {});
-    document.cookie = "csrftoken=; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    document.cookie = "tenon_csrf=; expires=Thu, 01 Jan 1970 00:00:00 GMT";
     vi.restoreAllMocks();
   });
 
@@ -56,12 +56,12 @@ describe("API client contract", () => {
     expect(fetchMock).toHaveBeenCalledTimes(4);
 
     const firstMutationHeaders = fetchMock.mock.calls[1][1]?.headers as Record<string, string>;
-    expect(firstMutationHeaders["X-CSRFToken"]).toBe("tok-1");
+    expect(firstMutationHeaders["X-Tenon-CSRF-Token"]).toBe("tok-1");
     expect(firstMutationHeaders["Idempotency-Key"]).toBe("key-123");
     expect(firstMutationHeaders["Accept-Language"]).toBe("zh-hans");
 
     const retriedMutationHeaders = fetchMock.mock.calls[3][1]?.headers as Record<string, string>;
-    expect(retriedMutationHeaders["X-CSRFToken"]).toBe("tok-2");
+    expect(retriedMutationHeaders["X-Tenon-CSRF-Token"]).toBe("tok-2");
   });
 
   it("invokes unauthorized handler on 401 unless skipAuthRedirect is true", async () => {

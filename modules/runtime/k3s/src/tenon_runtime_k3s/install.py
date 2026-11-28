@@ -449,14 +449,14 @@ def _install(context):
         if obj["kind"] != "Namespace":
             own_object(context, obj["kind"], obj["metadata"]["name"], obj["metadata"].get("namespace"))
         context.runner(["k3s", "kubectl", "apply", "-f", "-"], input=json.dumps(obj))
-    classes = {"cpu": context.options.get("runtime_class", "workspace")}
+    classes = {"cpu": context.options.get("runtime_class", "tenon-runc")}
     gpu = context.host["slots"].get("gpu")
     if gpu:
-        classes["gpu"] = context.options.get("gpu_runtime_class", "workspace-gpu")
+        classes["gpu"] = context.options.get("gpu_runtime_class", "tenon-nvidia")
     for name in classes.values():
         own_object(context, "RuntimeClass", name)
     cfg: dict[str, Any] = {
-        "platform": {
+        "tenon": {
             "architecture": context.host["architecture"],
             "workload_namespace": namespace,
             "runtime_classes": classes,

@@ -6,8 +6,8 @@ from pathlib import Path
 
 _test_directory = tempfile.TemporaryDirectory(prefix="control-tests-")
 os.environ["TENON_DATA"] = _test_directory.name
-os.environ["DJANGO_SECRET_KEY"] = "test-key"
-os.environ["DJANGO_DEBUG"] = "1"
+os.environ["TENON_SECRET_KEY"] = "test-key"
+os.environ["TENON_DEBUG"] = "1"
 os.environ["TENON_HTTPS"] = "0"
 from .base import *  # noqa: E402,F403
 

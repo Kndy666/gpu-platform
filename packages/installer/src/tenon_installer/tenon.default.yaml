@@ -15,8 +15,8 @@ defaults:
         queue: tenon
         reserve_cpu: 4
         reserve_memory_gib: 16
-        runtime_class: workspace-runc
-        gpu_runtime_class: workspace-nvidia
+        runtime_class: tenon-runc
+        gpu_runtime_class: tenon-nvidia
         resource_view: /var/lib/lxcfs
         bootstrap_directory: bootstrap/environment
     storage:
@@ -71,7 +71,7 @@ control:
     - module: inapp
   database:
     engine: sqlite
-    name: control.sqlite3
+    name: tenon.sqlite3
   groups:
     temporary:
       home_size_gib: 50

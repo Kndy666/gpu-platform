@@ -27,7 +27,7 @@ from .pages import history_page
 PENDING = ("pending", "sending")
 PRESENTATIONS = [("toast", tr("Bottom-right reminder")), ("banner", tr("Top banner")), ("inbox", tr("Inbox only"))]
 AUDIENCES = [("member", tr("One user")), ("group", tr("User group")), ("all", tr("All active users"))]
-SUBMISSION_SALT = "platform.send-notice-direct"
+SUBMISSION_SALT = "tenon.send-notice-direct"
 
 
 def campaigns():

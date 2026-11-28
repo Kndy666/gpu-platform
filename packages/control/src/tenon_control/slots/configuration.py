@@ -5,7 +5,7 @@ from pathlib import Path
 import yaml
 from django.conf import settings
 from django.utils.translation import gettext_lazy as tr
-from tenon_contracts.config import PlatformConfig
+from tenon_contracts.config import TenonConfig
 
 
 def merge(base, override):
@@ -24,7 +24,7 @@ def _configuration(text):
     raw = deepcopy(supplied)
     for name, host in raw.get("hosts", {}).items():
         raw["hosts"][name] = merge(raw.get("defaults", {}), host)
-    return PlatformConfig.model_validate(raw)
+    return TenonConfig.model_validate(raw)
 
 
 def cluster_config():
@@ -52,7 +52,7 @@ def save_host(name, host):
         resolved["hosts"] = {key: merge(data.get("defaults", {}), value)
                              for key, value in data["hosts"].items()}
         try:
-            PlatformConfig.model_validate(resolved)
+            TenonConfig.model_validate(resolved)
         except ValueError as error:
             raise ValidationError(tr("The server configuration is invalid. Check its address, architecture, and connection settings.")) from error
         descriptor, temporary = tempfile.mkstemp(prefix=".tenon-", suffix=".yaml", dir=path.parent)

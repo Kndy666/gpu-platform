@@ -66,9 +66,9 @@ kill "${ssh_client}"; wait "${ssh_client}" || true
 [[ "$(docker inspect -f '{{.State.Running}}' "${name}")" == true ]]
 exit_code="$(docker wait "${name}")"
 [[ "${exit_code}" == 42 ]]
-python3 - "${test_dir}/work/.platform/result.json" <<'PY'
+python3 - "${test_dir}/work/.tenon/result.json" <<'PY'
 import json,sys
 assert json.load(open(sys.argv[1]))['exit_code']==42
 PY
-test -s "${test_dir}/work/.platform/stdout.log"
+test -s "${test_dir}/work/.tenon/stdout.log"
 echo 'SSH, file transfer, disconnected task execution, logs and exit status: PASS'

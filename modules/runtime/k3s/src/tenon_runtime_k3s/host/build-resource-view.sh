@@ -41,7 +41,7 @@ if [[ "$architecture" != arm64 ]]; then
   rm -rf /build/package/usr/lib/aarch64-linux-gnu
 fi
 sed -i "s/^Architecture: .*/Architecture: ${architecture}/" /build/package/DEBIAN/control
-sed -i 's/^Version: .*/Version: 5.0.0-0ubuntu2+platform2/' /build/package/DEBIAN/control
+sed -i 's/^Version: .*/Version: 5.0.0-0ubuntu2+tenon2/' /build/package/DEBIAN/control
 rm -f /build/package/DEBIAN/preinst
 cat > /build/package/DEBIAN/postinst <<'POSTINST'
 #!/bin/sh
@@ -68,5 +68,5 @@ POSTRM
 chmod 0755 /build/package/DEBIAN/postinst /build/package/DEBIAN/prerm /build/package/DEBIAN/postrm
 cd /build/package
 find usr -type f -print0 | sort -z | xargs -0 md5sum > DEBIAN/md5sums
-dpkg-deb --build --root-owner-group /build/package "/build/lxcfs_5.0.0-0ubuntu2+platform2_${architecture}.deb"
+dpkg-deb --build --root-owner-group /build/package "/build/lxcfs_5.0.0-0ubuntu2+tenon2_${architecture}.deb"
 BUILD

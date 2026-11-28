@@ -86,14 +86,14 @@ def install(cfg, run=subprocess.run):
     changed = write_changed(
         SPEC_PATH, json.dumps(workspace_spec(default, cfg.get("gpu_hook")), indent=2) + "\n"
     )
-    changed = write_changed(TEMPLATE_PATH, runtime_template(cfg["platform"]["runtime_classes"], cfg.get("gpu_binary"))) or changed
+    changed = write_changed(TEMPLATE_PATH, runtime_template(cfg["tenon"]["runtime_classes"], cfg.get("gpu_binary"))) or changed
     from workspace_security import install_security
 
-    install_security(cfg["platform"]["architecture"])
+    install_security(cfg["tenon"]["architecture"])
     if changed:
         command(["systemctl", "restart", "k3s"])
     command(["k3s", "kubectl", "wait", "--for=condition=Ready", "nodes", "--all", "--timeout=180s"])
-    for name in cfg["platform"]["runtime_classes"].values():
+    for name in cfg["tenon"]["runtime_classes"].values():
         command(
             ["k3s", "kubectl", "apply", "-f", "-"],
             input=json.dumps(

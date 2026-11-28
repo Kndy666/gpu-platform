@@ -12,10 +12,10 @@ class SyncJob(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     kind = models.CharField(max_length=10, choices=[('image', tr('Image')), ('datasets', tr('Shared datasets'))])
-    source = models.ForeignKey('platform_nodes.ComputeNode', on_delete=models.PROTECT, related_name='outgoing_syncs')
-    target = models.ForeignKey('platform_nodes.ComputeNode', on_delete=models.PROTECT, related_name='incoming_syncs')
-    image = models.ForeignKey('platform_retention.ImageArtifact', null=True, on_delete=models.PROTECT, related_name='syncs')
-    result_image = models.ForeignKey('platform_retention.ImageArtifact', null=True, on_delete=models.PROTECT, related_name='source_syncs')
+    source = models.ForeignKey('tenon_nodes.ComputeNode', on_delete=models.PROTECT, related_name='outgoing_syncs')
+    target = models.ForeignKey('tenon_nodes.ComputeNode', on_delete=models.PROTECT, related_name='incoming_syncs')
+    image = models.ForeignKey('tenon_retention.ImageArtifact', null=True, on_delete=models.PROTECT, related_name='syncs')
+    result_image = models.ForeignKey('tenon_retention.ImageArtifact', null=True, on_delete=models.PROTECT, related_name='source_syncs')
     paths = models.JSONField(default=list)
     state = models.CharField(max_length=12, default='queued')
     reserved_bytes = models.PositiveBigIntegerField(default=0)
@@ -38,5 +38,5 @@ class SyncJob(models.Model):
         return 'preparing'
 
     class Meta:
-        db_table = 'portal_syncjob'
+        db_table = 'tenon_syncjob'
         constraints = [models.UniqueConstraint(fields=['owner', 'image', 'target'], condition=Q(kind='image', state__in=['queued', 'running', 'cleaning']), name='unique_active_image_sync')]

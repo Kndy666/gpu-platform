@@ -217,6 +217,6 @@ def audit_presentation(row):
                 break
     return {
         "label": label or tr("System event"),
-        "target_label": tr("Platform") if row.target == "platform" else row.target,
+        "target_label": tr("Tenon") if row.target == "tenon" else row.target,
         "details": detail_items(row.detail),
     }

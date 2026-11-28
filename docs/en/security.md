@@ -2,11 +2,11 @@
 
 [Home](../../README.md) · [简体中文](../zh/security.md)
 
-Platform accounts anchor resource ownership, quotas, SSH keys, and API tokens. Authentication modules verify identity while control evaluates permissions on every API call.
+Tenon accounts anchor resource ownership, quotas, SSH keys, and API tokens. Authentication modules verify identity while control evaluates permissions on every API call.
 
 ## Authentication and access control
 
-- **Browser sessions**: the Vue panel authenticates against `/api/v1/auth/session` using HttpOnly Django session cookies and CSRF tokens (`X-CSRFToken`) over a single same-origin Nginx entrypoint.
+- **Browser sessions**: the Vue panel authenticates against `/api/v1/auth/session` using HttpOnly Django session cookies and CSRF tokens (`X-Tenon-CSRF-Token`) over a single same-origin Nginx entrypoint.
 - **API tokens**: scripts and AI agents send `Authorization: Bearer <token>`. An invalid `Authorization` header is rejected with `401` even if a browser session cookie is present. Changing a password invalidates existing API tokens while keeping the user's current browser session signed in.
 - **Roles and quotas**: members manage their own tasks, private images, SSH keys, and tokens. Administrator privileges are independent of compute quotas.
 - **SSH keys**: upload public keys once under **Account & access → SSH keys**. Enabled keys propagate to running dev environments across all servers. Administrators connect to user environments using their own enabled SSH key and the target environment's login identity.
@@ -22,7 +22,7 @@ Platform accounts anchor resource ownership, quotas, SSH keys, and API tokens. A
 | Image registry (Zot) | Node-local TCP `5000` with TLS and scoped credentials |
 | K3s API | Host loopback TCP `6443` |
 
-Keep `.env`, `DJANGO_SECRET_KEY`, node SSH keys, and notification tokens inside protected root-only directories.
+Keep `.env`, `TENON_SECRET_KEY`, node SSH keys, and notification tokens inside protected root-only directories.
 
 ## Workload and build isolation
 

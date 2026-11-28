@@ -659,8 +659,8 @@ msgstr "永久"
 msgid "Permission denied."
 msgstr "无权操作。"
 
-msgid "Platform"
-msgstr "平台"
+msgid "Tenon"
+msgstr "榫卯"
 
 msgid "Preparing environment"
 msgstr "准备环境"
@@ -1002,8 +1002,8 @@ msgstr "参数必须是整数。"
 msgid "The parameter must be between {value_0} and {value_1}."
 msgstr "参数范围为 {value_0}–{value_1}。"
 
-msgid "The platform administrator account requires active administrator privileges."
-msgstr "平台管理员需要保持启用和管理权限。"
+msgid "The Tenon administrator account requires active administrator privileges."
+msgstr "榫卯管理员需要保持启用和管理权限。"
 
 msgid "The request body exceeds the size limit."
 msgstr "请求正文过大。"

@@ -27,8 +27,8 @@ class Options(Contract):
     namespace: str = Field(default="tenon-workloads", pattern=r"^[a-z0-9][a-z0-9-]{0,62}$",
         description="Kubernetes namespace containing workloads and persistent claims.")
     queue: str = Field(default="tenon", min_length=1, description="Kueue LocalQueue and ClusterQueue name.")
-    runtime_class: str = Field(default="workspace", min_length=1, description="CPU environment RuntimeClass.")
-    gpu_runtime_class: str = Field(default="workspace-gpu", min_length=1, description="GPU environment RuntimeClass.")
+    runtime_class: str = Field(default="tenon-runc", min_length=1, description="CPU environment RuntimeClass.")
+    gpu_runtime_class: str = Field(default="tenon-nvidia", min_length=1, description="GPU environment RuntimeClass.")
     resource_view: str = Field(default="/var/lib/lxcfs", min_length=1,
         description="Host LXCFS resource-view path mounted read-only into environments.")
     nerdctl: str = Field(default="nerdctl", min_length=1, description="Executable used for environment snapshots.")

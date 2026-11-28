@@ -12,9 +12,9 @@ def sqlite_setup(sender, connection, **kwargs):
 
 class ControlConfig(AppConfig):
     name = "tenon_control.core"
-    label = "platform_core"
+    label = "tenon_core"
     verbose_name = "Resource control"
 
     def ready(self):
-        connection_created.connect(sqlite_setup, dispatch_uid="sqlite-platform-wal")
+        connection_created.connect(sqlite_setup, dispatch_uid="tenon-sqlite-wal")
         from . import signals  # noqa: F401

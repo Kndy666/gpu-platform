@@ -2,7 +2,7 @@
 
 [Home](../../README.md) · [简体中文](../zh/operations.md) · [Configuration](configuration.md)
 
-Start with one server and add execution servers later using the same cluster file. Platform services run through Docker Compose, while the installer prepares host dependencies required by your selected modules.
+Start with one server and add execution servers later using the same cluster file. Tenon services run through Docker Compose, while the installer prepares host dependencies required by your selected modules.
 
 ## Install
 

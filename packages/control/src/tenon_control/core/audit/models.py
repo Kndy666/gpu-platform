@@ -11,6 +11,6 @@ class AuditLog(models.Model):
     created_at = models.DateTimeField(auto_now_add=True, verbose_name=tr('Created'))
 
     class Meta:
-        db_table = 'portal_auditlog'
+        db_table = 'tenon_auditlog'
         verbose_name = tr('Audit log')
         verbose_name_plural = verbose_name

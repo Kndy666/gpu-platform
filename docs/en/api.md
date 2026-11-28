@@ -7,7 +7,7 @@ The HTTP API at `/api/v1` enforces the same accounts, quotas, permissions, and a
 ## Authentication
 
 - **Scripts and AI agents**: create a Bearer token under **Account & access → API & Agent skill** and send `Authorization: Bearer <token>`.
-- **Web panel**: uses HttpOnly Django session cookies (`GET /api/v1/auth/csrf`, `POST /api/v1/auth/session`, `DELETE /api/v1/auth/session`) with `X-CSRFToken` on write requests.
+- **Web panel**: uses HttpOnly Django session cookies (`GET /api/v1/auth/csrf`, `POST /api/v1/auth/session`, `DELETE /api/v1/auth/session`) with `X-Tenon-CSRF-Token` on write requests.
 
 Check your account and permissions with a Bearer token:
 

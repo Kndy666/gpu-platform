@@ -39,7 +39,7 @@ class UserGroup(models.Model):
         return self.name
 
     class Meta:
-        db_table = 'portal_usergroup'
+        db_table = 'tenon_usergroup'
         verbose_name = tr('User groups')
         verbose_name_plural = verbose_name
         constraints = [models.UniqueConstraint(fields=['is_default'], condition=Q(is_default=True), name='one_default_user_group')]
@@ -48,7 +48,7 @@ class UserProfile(models.Model):
     notification_receivers = models.JSONField(default=dict, blank=True)
     language = models.CharField(max_length=10, blank=True, default='', choices=[('en', 'English'), ('zh-hans', tr('Simplified Chinese'))])
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='profile', verbose_name=tr('User'))
-    group = models.ForeignKey('platform_accounts.UserGroup', on_delete=models.PROTECT, related_name='members', verbose_name=tr('User groups'))
+    group = models.ForeignKey('tenon_accounts.UserGroup', on_delete=models.PROTECT, related_name='members', verbose_name=tr('User groups'))
     uid = models.PositiveIntegerField(default=1000)
     gid = models.PositiveIntegerField(default=1000)
     home_size_gib = models.PositiveIntegerField(default=50, verbose_name=tr('Home volume GiB'))
@@ -57,7 +57,7 @@ class UserProfile(models.Model):
     approval_mode = models.CharField(max_length=12, choices=APPROVAL_CHOICES, default='automatic', verbose_name=tr('Approval policy'))
 
     class Meta:
-        db_table = 'portal_userprofile'
+        db_table = 'tenon_userprofile'
         verbose_name = tr('Users and home volumes')
         verbose_name_plural = verbose_name
 
@@ -70,7 +70,7 @@ class SSHKey(models.Model):
     created_at = models.DateTimeField(auto_now_add=True, verbose_name=tr('Created'))
 
     class Meta:
-        db_table = 'portal_sshkey'
+        db_table = 'tenon_sshkey'
         verbose_name = tr('SSH keys')
         verbose_name_plural = verbose_name
         constraints = [models.UniqueConstraint(fields=['user', 'fingerprint'], name='unique_user_key')]
@@ -82,5 +82,5 @@ class ExternalIdentity(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        db_table = 'portal_externalidentity'
+        db_table = 'tenon_externalidentity'
         constraints = [models.UniqueConstraint(fields=['provider', 'subject'], name='unique_provider_subject')]

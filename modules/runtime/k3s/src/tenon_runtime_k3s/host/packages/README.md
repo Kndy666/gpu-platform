@@ -1,6 +1,6 @@
 # LXCFS resource-view package
 
-This directory supplies quota-aware CPU views for the runtime. ARM64 installation uses `lxcfs_5.0.0-0ubuntu2+platform2_arm64.deb` for Ubuntu 22.04, verified against [the package manifest](../patches/lxcfs-packages.json). AMD64 installation builds the matching Ubuntu package in a temporary directory and removes it afterward.
+This directory supplies quota-aware CPU views for the runtime. ARM64 installation uses `lxcfs_5.0.0-0ubuntu2+tenon2_arm64.deb` for Ubuntu 22.04, verified against [the package manifest](../patches/lxcfs-packages.json). AMD64 installation builds the matching Ubuntu package in a temporary directory and removes it afterward.
 
 ## Rebuild
 

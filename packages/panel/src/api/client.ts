@@ -39,7 +39,7 @@ function readCookie(name: string): string {
 
 export async function ensureCsrf(): Promise<string> {
   if (csrfToken) return csrfToken;
-  const fromCookie = readCookie("csrftoken");
+  const fromCookie = readCookie("tenon_csrf");
   if (fromCookie) {
     csrfToken = fromCookie;
     return csrfToken;
@@ -51,7 +51,7 @@ export async function ensureCsrf(): Promise<string> {
   });
   if (response.ok) {
     const payload = (await response.json()) as { data?: { csrf_token?: string } };
-    csrfToken = payload.data?.csrf_token ?? readCookie("csrftoken");
+    csrfToken = payload.data?.csrf_token ?? readCookie("tenon_csrf");
   }
   return csrfToken;
 }
@@ -95,7 +95,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     };
     if (isMutation) {
       const token = await ensureCsrf();
-      if (token) headers["X-CSRFToken"] = token;
+      if (token) headers["X-Tenon-CSRF-Token"] = token;
     }
     if (options.idempotencyKey) {
       headers["Idempotency-Key"] = options.idempotencyKey;

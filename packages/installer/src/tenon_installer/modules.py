@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from importlib.metadata import entry_points
 from typing import Any, Callable
 
-from tenon_contracts.config import HostConfig, ModuleSelection, PlatformConfig
+from tenon_contracts.config import HostConfig, ModuleSelection, TenonConfig
 from tenon_contracts.module import ModuleDescriptor
 
 
@@ -23,7 +23,7 @@ def discover(slot: str, name: str) -> Any:
     return candidates[0].load()
 
 
-def selected_modules(config: PlatformConfig, host: HostConfig,
+def selected_modules(config: TenonConfig, host: HostConfig,
                      loader: Callable[[str, str], Any] = discover) -> dict[str, SelectedModule]:
     selections: dict[str, tuple[str, ModuleSelection]] = {}
     if "node" in host.roles:

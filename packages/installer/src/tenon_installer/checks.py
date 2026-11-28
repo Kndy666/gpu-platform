@@ -5,7 +5,7 @@ from pathlib import Path
 import inspect
 from typing import Any, Callable
 
-from tenon_contracts.config import PlatformConfig
+from tenon_contracts.config import TenonConfig
 
 from .config import effective_config, resolve_host
 from .host.system import CheckIssue, HostContext, check_system, run
@@ -19,7 +19,7 @@ class CompatibilityError(ValueError):
         super().__init__("; ".join(f"{issue.code}: {issue.parameters}" for issue in issues))
 
 
-def module_context(config: PlatformConfig, name: str, module: SelectedModule,
+def module_context(config: TenonConfig, name: str, module: SelectedModule,
                    runner: Callable[..., Any] = run, facts: dict[str, Any] | None = None,
                    installation_handoffs: dict[str, list[dict[str, Any]]] | None = None) -> HostContext:
     return HostContext(
@@ -34,7 +34,7 @@ def module_context(config: PlatformConfig, name: str, module: SelectedModule,
     )
 
 
-def validate(config: PlatformConfig, name: str, *, loader: Callable[[str, str], Any] = discover,
+def validate(config: TenonConfig, name: str, *, loader: Callable[[str, str], Any] = discover,
              facts: dict[str, Any] | None = None, runner: Callable[..., Any] = run,
              machine_checks: bool = False) -> dict[str, SelectedModule]:
     host = resolve_host(config, name)

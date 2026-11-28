@@ -24,11 +24,11 @@ For a **dev environment**, verify enabled SSH keys and ready images, then submit
 
 For **GPU requests**, each `gpu_requests` entry specifies `compute_percent` and `memory_gib` (or `"max"`, resolved against remaining quota and hardware capacity). Use `/gpus.request_limits` for per-device and total bounds. Array order sets CUDA device order. For slot-native resources (such as Ascend `npu_count`), pass quantities in `extensions.resources` and `extensions.allocations` without duplicating `gpu_requests`.
 
-For a **batch job**, submit `mode=batch`, `command`, and either `image` or a running `source_environment`. After approval, the platform saves the source environment as a temporary image, stops it to free resources, and queues the batch job. Matching work volume size reuses the volume; a different size triggers an offline copy. Batch jobs run until their command exits.
+For a **batch job**, submit `mode=batch`, `command`, and either `image` or a running `source_environment`. After approval, Tenon saves the source environment as a temporary image, stops it to free resources, and queues the batch job. Matching work volume size reuses the volume; a different size triggers an offline copy. Batch jobs run until their command exits.
 
 Use a stable `Idempotency-Key` for task submission, image builds, and environment saves. The bundled client generates one automatically for POST requests and returns it on network errors so you can safely retry with the same key and payload.
 
-Report the task ID and approval state after submission. Run `python3 scripts/client.py wait TASK_ID --timeout 300` to wait for SSH readiness. For future schedules, pending approvals, or timeouts, report the current status and keep the task. Once running, return `connection.command` and `connection.config`. Inspect progress via `/tasks/{id}` and `/tasks/{id}/logs`; persistent logs live in `/workspace/.platform/`.
+Report the task ID and approval state after submission. Run `python3 scripts/client.py wait TASK_ID --timeout 300` to wait for SSH readiness. For future schedules, pending approvals, or timeouts, report the current status and keep the task. Once running, return `connection.command` and `connection.config`. Inspect progress via `/tasks/{id}` and `/tasks/{id}/logs`; persistent logs live in `/workspace/.tenon/`.
 
 - Extend a dev environment with `POST /tasks/{id}/extensions` (`ends_at` and `reason`). Pending manual approvals keep the existing deadline until reviewed. Inspect `extension_history` on task detail for past requests.
 - Shorten a dev environment immediately with `POST /tasks/{id}/shorten` (`ends_at`).

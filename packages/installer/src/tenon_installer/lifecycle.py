@@ -11,7 +11,7 @@ from typing import Any, Callable
 
 import yaml
 
-from tenon_contracts.config import PlatformConfig
+from tenon_contracts.config import TenonConfig
 from tenon_contracts.messages import ACTIVE_STATES, Command, NodeReport, Operation
 from tenon_contracts.module import ModuleContext
 from tenon_contracts.host import HostOwnership
@@ -25,7 +25,7 @@ from .order import installation_order
 
 
 class Installer:
-    def __init__(self, config: PlatformConfig, host: str, directory: Path, *,
+    def __init__(self, config: TenonConfig, host: str, directory: Path, *,
                  loader: Callable[[str, str], Any] = discover, runner: Callable[..., Any] = run,
                  facts: dict[str, Any] | None = None, state_probe: Callable[[str], dict] | None = None):
         self.config, self.host, self.directory = config, host, directory.resolve()
@@ -88,7 +88,7 @@ class Installer:
         secret_path = self.directory / ".env"
         if not secret_path.exists():
             with secret_path.open("x") as stream:
-                stream.write(f"DJANGO_SECRET_KEY={secrets.token_urlsafe(64)}\n")
+                stream.write(f"TENON_SECRET_KEY={secrets.token_urlsafe(64)}\n")
                 stream.write(f"TENON_INITIAL_ADMIN_PASSWORD={secrets.token_urlsafe(24)}\n")
             os.chmod(secret_path, 0o600)
         return self.directory / "compose.yaml"

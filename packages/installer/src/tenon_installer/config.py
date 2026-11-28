@@ -8,7 +8,7 @@ from typing import Any
 
 import yaml
 
-from tenon_contracts.config import HostConfig, PlatformConfig
+from tenon_contracts.config import HostConfig, TenonConfig
 
 
 class ConfigurationLoader(yaml.SafeLoader):
@@ -47,7 +47,7 @@ def read_yaml(path: Path) -> dict[str, Any]:
     return parse_yaml(path.read_text())
 
 
-def load_config(path: Path | str, defaults_path: Path | None = None) -> PlatformConfig:
+def load_config(path: Path | str, defaults_path: Path | None = None) -> TenonConfig:
     defaults = read_yaml(defaults_path) if defaults_path else parse_yaml(
         files("tenon_installer").joinpath("tenon.default.yaml").read_text()
     )
@@ -55,10 +55,10 @@ def load_config(path: Path | str, defaults_path: Path | None = None) -> Platform
     # A supplied topology describes the whole cluster.
     if "hosts" in override:
         defaults.pop("hosts", None)
-    return PlatformConfig.model_validate(merge(defaults, override))
+    return TenonConfig.model_validate(merge(defaults, override))
 
 
-def resolve_host(config: PlatformConfig, name: str) -> HostConfig:
+def resolve_host(config: TenonConfig, name: str) -> HostConfig:
     if name not in config.hosts:
         raise ValueError(f"Unknown host: {name}")
     host = HostConfig.model_validate(merge(
@@ -76,7 +76,7 @@ def resolve_host(config: PlatformConfig, name: str) -> HostConfig:
     return host
 
 
-def effective_config(config: PlatformConfig) -> dict[str, Any]:
+def effective_config(config: TenonConfig) -> dict[str, Any]:
     result = config.model_dump(mode="json")
     result["hosts"] = {
         name: resolve_host(config, name).model_dump(mode="json") for name in config.hosts

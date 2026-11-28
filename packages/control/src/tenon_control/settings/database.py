@@ -29,7 +29,7 @@ def database_settings(configuration, data_directory):
     if source:
         raise ValueError("Unknown database settings: " + ", ".join(sorted(source)))
     if engine == "django.db.backends.sqlite3":
-        result.setdefault("NAME", str(Path(data_directory) / "control.sqlite3"))
+        result.setdefault("NAME", str(Path(data_directory) / "tenon.sqlite3"))
         if result["NAME"] != ":memory:" and not Path(result["NAME"]).is_absolute():
             result["NAME"] = str(Path(data_directory) / result["NAME"])
         result["OPTIONS"] = {"timeout": 30, "transaction_mode": "IMMEDIATE", **result.get("OPTIONS", {})}

@@ -10,7 +10,7 @@ class ResourceRequest(models.Model):
     resource_allocations = models.JSONField(default=dict, blank=True)
     volume_sizes = models.JSONField(default=dict, blank=True)
     resource_quantities = models.JSONField(default=dict, blank=True)
-    node = models.ForeignKey('platform_nodes.ComputeNode', on_delete=models.PROTECT, default=default_node_id, verbose_name=tr("Servers"))
+    node = models.ForeignKey('tenon_nodes.ComputeNode', on_delete=models.PROTECT, default=default_node_id, verbose_name=tr("Servers"))
 
     class State(models.TextChoices):
         SUBMITTED = ('submitted', tr('Awaiting review'))
@@ -28,7 +28,7 @@ class ResourceRequest(models.Model):
         CLEANED = ('cleaned', tr("Work volume deleted"))
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=tr('User'))
-    image = models.ForeignKey('platform_retention.ImageArtifact', on_delete=models.PROTECT, verbose_name=tr('Images'))
+    image = models.ForeignKey('tenon_retention.ImageArtifact', on_delete=models.PROTECT, verbose_name=tr('Images'))
     login_name = models.CharField(max_length=32, blank=True, editable=False)
     image_reference = models.CharField(max_length=600, blank=True)
     extension_count = models.PositiveIntegerField(default=0, verbose_name=tr('Extensions used'))
@@ -50,7 +50,7 @@ class ResourceRequest(models.Model):
     reviewed_at = models.DateTimeField(null=True, blank=True, verbose_name=tr('Reviewed at'))
 
     class Meta:
-        db_table = 'portal_resourcerequest'
+        db_table = 'tenon_resourcerequest'
         verbose_name = tr('Resource request')
         verbose_name_plural = verbose_name
         ordering = ['-created_at']
@@ -81,7 +81,7 @@ class ResourceRequest(models.Model):
 
 class ExtensionRequest(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    request = models.ForeignKey('platform_requests.ResourceRequest', on_delete=models.PROTECT, related_name='extensions')
+    request = models.ForeignKey('tenon_requests.ResourceRequest', on_delete=models.PROTECT, related_name='extensions')
     previous_ends_at = models.DateTimeField()
     ends_at = models.DateTimeField(verbose_name=tr('Extend until'))
     reason = models.TextField(verbose_name=tr('Reason'))
@@ -97,5 +97,5 @@ class ExtensionRequest(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        db_table = 'portal_extensionrequest'
+        db_table = 'tenon_extensionrequest'
         constraints = [models.UniqueConstraint(fields=['request'], condition=Q(status='pending'), name='one_pending_extension')]

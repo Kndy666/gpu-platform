@@ -11,7 +11,7 @@ from tenon_control.core.configuration import config
 from tenon_control.services.audit_display import audit_presentation
 from tenon_control.core.metrics_history import DAY, MetricsArchive
 from tenon_control.core.nodes.models import ComputeNode
-from tenon_control.core.retention.models import PlatformSettings, VolumeAllocation
+from tenon_control.core.retention.models import TenonSettings, VolumeAllocation
 from tenon_control.core.accounts.models import UserGroup
 from tenon_control.core.nodes.selection import selected_node
 from tenon_control.core.services import audit
@@ -69,7 +69,7 @@ def approvals(actor, *, values=None, query=None):
             settings.save()
             for channel, recipient in values.get("recipients", {}).items():
                 set_notification_receiver(actor, channel, recipient, defaults=True)
-            audit(actor, "push_settings_updated", "platform", enabled=settings.enabled, events=events,
+            audit(actor, "push_settings_updated", "tenon", enabled=settings.enabled, events=events,
                   inapp_events=inapp_events)
         elif action == "extension":
             from tenon_control.core.approvals import review_extension
@@ -431,7 +431,7 @@ def images(actor, *, values=None, query=None):
 
 @staff_only
 def settings(actor, *, values=None, query=None):
-    settings = PlatformSettings.load()
+    settings = TenonSettings.load()
     limits = {"workspace_retention_days": 3650, "snapshot_hours": 8760, "failed_snapshot_hours": 8760}
     if values is not None:
         for key, maximum in limits.items():
@@ -442,7 +442,7 @@ def settings(actor, *, values=None, query=None):
         settings.full_clean()
         settings.save()
         audit(
-            actor, "recycle_settings_updated", "platform", **{key: getattr(settings, key) for key in limits}
+            actor, "recycle_settings_updated", "tenon", **{key: getattr(settings, key) for key in limits}
         )
         return result(
             complete=True,
@@ -459,9 +459,9 @@ def settings(actor, *, values=None, query=None):
             "section": "settings",
             "section_title": tr("Settings"),
             "form_options": {"initial": {key: getattr(settings, key) for key in limits}},
-            "public_host": cfg["platform"]["public_host"],
-            "ssh_start": cfg["platform"]["ssh_ports"][0],
-            "ssh_end": cfg["platform"]["ssh_ports"][1],
+            "public_host": cfg["tenon"]["public_host"],
+            "ssh_start": cfg["tenon"]["ssh_ports"][0],
+            "ssh_end": cfg["tenon"]["ssh_ports"][1],
         }
     )
 

@@ -7,7 +7,7 @@ class Workspace(models.Model):
     node_port = models.PositiveIntegerField(null=True, blank=True)
     connection = models.JSONField(default=dict, blank=True)
     dispatch_payload = models.JSONField(default=dict, blank=True)
-    request = models.OneToOneField('platform_requests.ResourceRequest', on_delete=models.PROTECT, primary_key=True, verbose_name=tr('Resource request'))
+    request = models.OneToOneField('tenon_requests.ResourceRequest', on_delete=models.PROTECT, primary_key=True, verbose_name=tr('Resource request'))
     ssh_port = models.PositiveIntegerField(null=True, blank=True, unique=True, verbose_name=tr('SSH port'))
     started_at = models.DateTimeField(null=True, blank=True, verbose_name=tr('Started at'))
     dispatch_started_at = models.DateTimeField(null=True, blank=True)
@@ -19,6 +19,6 @@ class Workspace(models.Model):
     cleanup_complete = models.BooleanField(default=False, verbose_name=tr('Resources released'))
 
     class Meta:
-        db_table = 'portal_workspace'
+        db_table = 'tenon_workspace'
         verbose_name = tr('Task instance')
         verbose_name_plural = verbose_name
