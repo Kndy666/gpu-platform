@@ -487,7 +487,6 @@ export interface VolumeItem {
   request_name: string | null;
   kind: "home" | "work";
   size_gib: number;
-  used_bytes: number | null;
   location: string;
   state: string;
   retain_until: string | null;

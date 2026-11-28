@@ -1144,9 +1144,6 @@ msgstr "只允许无内嵌凭证的 HTTPS Git URL。"
 msgid "Use application/json for the request body."
 msgstr "请求正文请使用 application/json。"
 
-msgid "Used bytes"
-msgstr "已用字节"
-
 msgid "User"
 msgstr "用户"
 

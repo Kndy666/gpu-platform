@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 from decimal import Decimal
+from pathlib import Path
 
 from tenon_contracts.assessment import ResourceAssessment
 from tenon_contracts.handoffs import Volume, VolumeRequest
@@ -105,10 +106,13 @@ class Module(Storage):
         return volume
 
     def claim(self, volume):
-        claim = self.command("get", "pvc", volume.location, "--ignore-not-found", "-o", "json")
+        return self.owned_claim(volume.location, volume.id, volume.owner)
+
+    def owned_claim(self, location, volume_id, owner):
+        claim = self.command("get", "pvc", location, "--ignore-not-found", "-o", "json")
         if claim and (
-            claim["metadata"].get("annotations", {}).get("tenon.dev/owner") != volume.owner
-            or claim["metadata"].get("annotations", {}).get("tenon.dev/volume") != volume.id
+            claim["metadata"].get("annotations", {}).get("tenon.dev/owner") != owner
+            or claim["metadata"].get("annotations", {}).get("tenon.dev/volume") != volume_id
         ):
             raise PermissionError("storage.claim_owner_mismatch")
         return claim
@@ -240,16 +244,19 @@ class Module(Storage):
         if persistent_volume:
             volume.metadata.update(deleting_pv=persistent_volume, deleting_claim_uid=claim["metadata"]["uid"])
             before_delete(volume)
+        self.remove_claim(volume.location, {"uid": claim["metadata"]["uid"]})
+
+    def remove_claim(self, location, preconditions):
         self.command(
             "delete",
             "--raw",
-            f"/api/v1/namespaces/{self.namespace}/persistentvolumeclaims/{volume.location}",
+            f"/api/v1/namespaces/{self.namespace}/persistentvolumeclaims/{location}",
             "-f",
             "-",
             data={
                 "apiVersion": "v1",
                 "kind": "DeleteOptions",
-                "preconditions": {"uid": claim["metadata"]["uid"]},
+                "preconditions": preconditions,
             },
         )
 
@@ -271,6 +278,72 @@ class Module(Storage):
         if not self.released(volume):
             raise SlotPending(reason="storage.deletion_pending")
         self.path(volume_id).unlink()
+
+    def has_backing(self, location, uid):
+        for pv in self.command("get", "pv", "-o", "json")["items"]:
+            reference = pv.get("spec", {}).get("claimRef") or {}
+            if (uid is not None and reference.get("uid") == uid) or (
+                reference.get("name") == location and reference.get("namespace") == self.namespace
+            ):
+                return True
+        if uid is None:
+            return False
+        # Rawfile uses the CSI volume ID as the pool directory name.
+        pools = self.context.options.get("pools", [])
+        if not pools:
+            return True
+        root_device = Path("/").stat().st_dev
+        for pool in pools:
+            path = Path(pool["path"])
+            if path.stat().st_dev == root_device:
+                raise SlotPending(reason="storage.pool_unavailable")
+            try:
+                (path / f"pvc-{uid}").lstat()
+            except FileNotFoundError:
+                continue
+            return True
+        return False
+
+    def discard_unbound(self, volume_id, owner, *, allow_missing=False):
+        path = self.path(volume_id)
+        volume = self.get(volume_id, owner) if path.exists() else None
+        location = volume.location if volume else "volume-" + path.stem[:32]
+        claim = self.owned_claim(location, volume_id, owner)
+        if volume and any(volume.metadata.get(key) for key in ("resize_transition", "deleting_pv", "copy_complete")):
+            return False
+        if claim is None:
+            uid = volume.metadata.get("discarding_claim_uid") if volume else None
+            if (uid is None and (volume is not None or not allow_missing)) or self.has_backing(location, uid):
+                return False
+            path.unlink(missing_ok=True)
+            return True
+
+        metadata, spec = claim["metadata"], claim["spec"]
+        uid = metadata["uid"]
+        status = claim.get("status", {})
+        phase = status.get("phase")
+        annotations = metadata.get("annotations", {})
+        if (spec.get("volumeName") or status.get("capacity") or phase in {"Bound", "Lost"}
+                or {"pv.kubernetes.io/bind-completed", "pv.kubernetes.io/bound-by-controller"} & annotations.keys()):
+            return False
+        storage_class = self.command("get", "storageclass", spec["storageClassName"], "-o", "json")
+        if (storage_class.get("volumeBindingMode") != "WaitForFirstConsumer"
+                or storage_class.get("provisioner") != "rawfile.csi.openebs.io"
+                or self.has_backing(location, uid)):
+            return False
+        if phase != "Pending" or "volume.kubernetes.io/selected-node" in annotations or self.mounted(location):
+            raise SlotPending(reason="storage.provisioning_pending")
+        if volume:
+            volume.metadata["discarding_claim_uid"] = uid
+            self.persist(volume)
+        if not metadata.get("deletionTimestamp"):
+            self.remove_claim(location, {"uid": uid, "resourceVersion": metadata["resourceVersion"]})
+        if self.owned_claim(location, volume_id, owner) is not None:
+            raise SlotPending(reason="storage.deletion_pending")
+        if self.has_backing(location, uid):
+            return False
+        path.unlink(missing_ok=True)
+        return True
 
     def resize(self, volume_id, owner, size_gib):
         volume = self.get(volume_id, owner)

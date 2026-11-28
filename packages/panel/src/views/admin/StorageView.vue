@@ -451,7 +451,7 @@ useAutoRefresh(() => loadPools(true), 20000);
                         {{ vol.kind === "home" ? t("admin.volumeKindHome") : (vol.request_name || t("admin.volumeKindWork")) }}
                       </td>
                       <td class="tabular-nums text-xs">
-                        {{ vol.used_bytes != null ? `${formatBytes(vol.used_bytes)} / ` : "" }}{{ compactNumber(vol.size_gib) }} GiB
+                        {{ compactNumber(vol.size_gib) }} GiB
                       </td>
                       <td class="text-xs text-muted">{{ vol.pool_name }}</td>
                       <td class="tabular-nums text-xs text-muted">

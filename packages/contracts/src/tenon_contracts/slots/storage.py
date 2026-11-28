@@ -22,6 +22,10 @@ class Storage(Module, ABC):
     @abstractmethod
     def delete(self, volume_id: str, owner: str) -> None: ...
 
+    def discard_unbound(self, volume_id: str, owner: str, *, allow_missing: bool = False) -> bool:
+        """Release never-provisioned storage or return false to preserve it."""
+        return False
+
     @abstractmethod
     def copy(self, volume_id: str, owner: str, destination: VolumeRequest) -> Volume: ...
 

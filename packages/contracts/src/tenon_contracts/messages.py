@@ -38,6 +38,7 @@ class Operation(str, Enum):
     STORAGE_PREPARE = "storage.prepare"
     STORAGE_RESIZE = "storage.resize"
     STORAGE_DELETE = "storage.delete"
+    STORAGE_DISCARD_UNBOUND = "storage.discard_unbound"
     STORAGE_COPY = "storage.copy"
     IMAGE_SAVE = "image.save"
     IMAGE_BUILD = "image.build"

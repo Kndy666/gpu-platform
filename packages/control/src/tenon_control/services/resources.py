@@ -151,6 +151,7 @@ def register_capabilities(node_id, report: CapabilityReport):
         node=node, name="gpu_inventory", defaults={"data": {"devices": devices}}
     )
     from tenon_control.core.retention.models import VolumeAllocation
+    pool_records = []
     for pool in report.resources.pools:
         record, _ = StoragePool.objects.update_or_create(
             node=node, name=pool.name,
@@ -162,7 +163,17 @@ def register_capabilities(node_id, report: CapabilityReport):
         )
         storage_class = pool.metadata.get("storage_class")
         if storage_class:
-            VolumeAllocation.objects.filter(node=node, handoff__metadata__storage_class=storage_class).update(pool=record)
+            VolumeAllocation.objects.filter(node=node, handoff__metadata__storage_class=storage_class).exclude(
+                state="deleted"
+            ).update(pool=record)
+        pool_records.append(record)
+    for record in pool_records:
+        allocated = VolumeAllocation.objects.filter(pool=record).exclude(state="deleted").aggregate(
+            amount=Sum("size_gib")
+        )["amount"] or 0
+        if allocated > record.reserved_gib:
+            record.reserved_gib = allocated
+            record.save(update_fields=["reserved_gib"])
     if report.resources.pools:
         StoragePool.objects.filter(node=node).exclude(name__in=[pool.name for pool in report.resources.pools]).update(healthy=False)
         StoragePool.objects.filter(node=node, volumeallocation__isnull=True).exclude(

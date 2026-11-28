@@ -507,7 +507,6 @@ def volume_data(volume):
             "request_id",
             "kind",
             "size_gib",
-            "used_bytes",
             "location",
             "state",
             "retain_until",

@@ -201,8 +201,8 @@ def test_synchronization_listing_is_available_but_public_data_requires_admin(aut
     assert response.status_code == 403
 
 
-@pytest.mark.parametrize("used_bytes", [None, 0, 1024])
-def test_volume_usage_contract_preserves_unknown_and_measured_values(authenticated, used_bytes):
+@pytest.mark.parametrize("size_gib", [1, 10, 100])
+def test_volume_capacity_contract(authenticated, size_gib):
     from django.utils import timezone
     from tenon_control.core.nodes.models import StoragePool
     from tenon_control.core.retention.models import VolumeAllocation
@@ -215,11 +215,13 @@ def test_volume_usage_contract_preserves_unknown_and_measured_values(authenticat
     task = ResourceRequest.objects.create(node=node, user=user, image=image, purpose="work", mode="interactive",
         starts_at=starts_at, ends_at=starts_at + timedelta(hours=1))
     volume = VolumeAllocation.objects.create(node=node, user=user, request=task, kind="work", pool=pool,
-                                             size_gib=10, used_bytes=used_bytes)
+                                             size_gib=size_gib)
     response = client.get("/api/v1/volumes")
     assert response.status_code == 200
-    assert response.json()["data"]["items"][0]["used_bytes"] == used_bytes
+    assert response.json()["data"]["items"][0]["size_gib"] == size_gib
+    assert "used_bytes" not in response.json()["data"]["items"][0]
     response = client.get(f"/api/v1/tasks/{task.pk}")
     assert response.status_code == 200
     assert response.json()["data"]["volume"]["id"] == str(volume.pk)
-    assert response.json()["data"]["volume"]["used_bytes"] == used_bytes
+    assert response.json()["data"]["volume"]["size_gib"] == size_gib
+    assert "used_bytes" not in response.json()["data"]["volume"]

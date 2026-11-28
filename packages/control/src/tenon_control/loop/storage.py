@@ -2,11 +2,12 @@ from django.utils import timezone
 from tenon_contracts.handoffs import VolumeRequest
 from tenon_contracts.messages import Operation
 from tenon_control.core.retention.models import VolumeAllocation
-from tenon_control.core.volumes import collect_volume_deletions, request_volume_deletion, volume_busy
+from tenon_control.core.volumes import collect_unbound_volumes, collect_volume_deletions, request_volume_deletion, volume_busy
 from tenon_control.slots.gateway import NodeCommandError
 
 
 def sync_storage(gateway, node):
+    collect_unbound_volumes(gateway, node)
     for volume in VolumeAllocation.objects.filter(node=node, state__in=["reserved", "bound"]).select_related(
         "user"
     ):
@@ -22,6 +23,8 @@ def sync_storage(gateway, node):
                     size_gib=volume.size_gib,
                 )
             else:
+                if not volume_busy(volume):
+                    continue
                 mount_path = "/home/" + volume.user.username if volume.kind == "home" else "/workspace"
                 request = VolumeRequest(
                     id=str(volume.pk), size_gib=volume.size_gib, kind=volume.kind, mount_path=mount_path

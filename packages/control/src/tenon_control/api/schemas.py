@@ -880,7 +880,6 @@ class VolumeData(OpenData):
     request_id: UUID | None
     kind: Literal["home", "work"]
     size_gib: int
-    used_bytes: int | None
     location: str
     state: str
     retain_until: datetime | None

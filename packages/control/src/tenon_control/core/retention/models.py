@@ -44,7 +44,6 @@ class VolumeAllocation(models.Model):
     kind = models.CharField(max_length=10, choices=[('home', tr('Home volume')), ('work', tr('Work volume'))], verbose_name=tr('Type'))
     pool = models.ForeignKey('tenon_nodes.StoragePool', on_delete=models.PROTECT, verbose_name=tr('Storage pool'))
     size_gib = models.PositiveIntegerField(verbose_name=tr('Capacity GiB'))
-    used_bytes = models.PositiveBigIntegerField(null=True, blank=True, verbose_name=tr('Used bytes'))
     location = models.CharField(max_length=1000, blank=True, verbose_name=tr('Volume name'))
     state = models.CharField(max_length=20, default='reserved')
     retain_until = models.DateTimeField(null=True, blank=True, verbose_name=tr('Retain until'))

@@ -1941,8 +1941,6 @@ export interface components {
             kind: "home" | "work";
             /** Size Gib */
             size_gib: number;
-            /** Used Bytes */
-            used_bytes: number | null;
             /** Location */
             location: string;
             /** State */

@@ -41,6 +41,8 @@ class Gateway:
             return NodeReport(node_id=node.name, observed_at=timezone.now(), tasks=list(self.tasks.values())).model_dump(mode='json')
         if operation == Operation.STORAGE_PREPARE:
             return {'id': payload['request']['id'], 'size_gib': payload['request']['size_gib'], 'location': 'volume-' + payload['request']['id']}
+        if operation == Operation.STORAGE_DISCARD_UNBOUND:
+            return {'discarded': False}
         if operation == Operation.RESOURCE_ASSESS:
             return {'feasible': True, 'quantities': payload['resources'], 'gpus': payload['gpus']}
         if operation == Operation.TASK_START:
