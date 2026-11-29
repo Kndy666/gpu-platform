@@ -454,6 +454,8 @@ export default {
     openRelated: "Open related page",
     withdrawn: "This notification was withdrawn by an administrator.",
     markRead: "Mark as read",
+    markAllRead: "Mark all read",
+    markedAllRead: "All notifications marked as read.",
   },
   transport: {
     modules: {

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { RouterLink } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { Bell, RefreshCw, ExternalLink, ChevronRight, X } from "lucide-vue-next";
+import { Bell, CheckCheck, RefreshCw, ExternalLink, ChevronRight, X } from "lucide-vue-next";
 import { api, type InboxItem } from "@/api/endpoints";
 import { formatDateTime } from "@/lib/format";
 import { useAuthStore } from "@/stores/auth";
@@ -24,6 +24,11 @@ const page = ref(1);
 const count = ref(0);
 const nextPage = ref<number | null>(null);
 const loading = ref(true);
+const markingAll = ref(false);
+
+const pageUnreadCount = computed(() => items.value.filter((item) => item.unread).length);
+const unreadTotal = computed(() => Math.max(notices.unreadCount, pageUnreadCount.value));
+const canMarkAllRead = computed(() => unreadTotal.value > 0 && !markingAll.value);
 
 async function load(targetPage = page.value, silent = false) {
   if (!silent) loading.value = true;
@@ -60,6 +65,28 @@ async function openItem(item: InboxItem) {
   }
 }
 
+async function markAllRead() {
+  if (!canMarkAllRead.value) return;
+  markingAll.value = true;
+  try {
+    const res = await api.markAllInboxRead();
+    items.value = items.value.map((item) => (item.unread ? { ...item, unread: false } : item));
+    if (selected.value?.unread) {
+      selected.value = { ...selected.value, unread: false };
+    }
+    notices.unreadCount = res.unread;
+    notices.pushToast({ level: "success", title: t("inbox.markedAllRead"), seconds: 4 });
+    if (res.unread > 0) {
+      await load(page.value, true);
+    }
+    await notices.pollOnce();
+  } catch (err) {
+    notices.pushToast({ level: "error", title: err instanceof Error ? err.message : t("app.loadError"), seconds: 6 });
+  } finally {
+    markingAll.value = false;
+  }
+}
+
 onMounted(() => {
   void load(1);
 });
@@ -71,6 +98,24 @@ useAutoRefresh(() => load(page.value, true), 20000);
   <div>
     <PageHeader :title="t('inbox.title')" :subtitle="t('inbox.subtitle')">
       <template #actions>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          data-testid="inbox-mark-all-read"
+          :aria-disabled="!canMarkAllRead"
+          :aria-busy="markingAll || undefined"
+          @click="markAllRead"
+        >
+          <CheckCheck class="size-4" aria-hidden="true" />
+          <span>{{ t("inbox.markAllRead") }}</span>
+          <span
+            v-if="unreadTotal > 0"
+            class="rounded-full bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold leading-none text-accent tabular-nums"
+            aria-hidden="true"
+          >
+            {{ unreadTotal > 99 ? "99+" : unreadTotal }}
+          </span>
+        </button>
         <button type="button" class="btn btn-ghost btn-sm" :disabled="loading" @click="load(page)">
           <RefreshCw class="size-4" :class="{ 'animate-spin': loading }" aria-hidden="true" />
           {{ t("app.refresh") }}

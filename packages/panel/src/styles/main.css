@@ -331,7 +331,7 @@
     background-color: var(--accent);
     color: var(--accent-ink);
   }
-  .btn-primary:hover:not(:disabled) {
+  .btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: var(--accent-hover);
   }
 
@@ -340,7 +340,7 @@
     color: var(--ink-primary);
     border-color: var(--border-strong);
   }
-  .btn-secondary:hover:not(:disabled) {
+  .btn-secondary:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: var(--surface-subtle);
   }
 
@@ -348,7 +348,7 @@
     background-color: transparent;
     color: var(--ink-body);
   }
-  .btn-ghost:hover:not(:disabled) {
+  .btn-ghost:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: var(--surface-subtle);
     color: var(--ink-primary);
   }

@@ -1206,6 +1206,11 @@ class InboxItem(Input):
     seconds: float | None
 
 
+class InboxReadAllData(Input):
+    updated: Annotated[int, Field(ge=0)]
+    unread: Annotated[int, Field(ge=0)]
+
+
 class RemindersData(Input):
     unread: int
     toasts: list[InboxItem]

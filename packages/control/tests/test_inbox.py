@@ -72,6 +72,65 @@ def test_toast_is_shown_once_and_stays_unread_until_the_recipient_reads_it(membe
     assert (record["id"], record["delivered"], record["read"]) == (campaign, 1, 1)
 
 
+def test_read_all_updates_only_the_current_users_unread_inbox(members):
+    _, member, other = members
+    sent_at = timezone.now()
+    unread = Notification.objects.bulk_create([
+        Notification(recipient=member, channel="inapp", state="sent", sent_at=sent_at,
+                     event_key=f"read-all-{index}", payload={"presentation": "inbox"})
+        for index in range(21)
+    ])
+    for item, read_at in zip(unread[:2], (None, "")):
+        item.payload["read_at"] = read_at
+        item.save(update_fields=["payload"])
+    existing_read_at = (sent_at - timedelta(minutes=1)).isoformat()
+    excluded = Notification.objects.bulk_create([
+        Notification(recipient=member, channel="inapp", state="sent", sent_at=sent_at,
+                     event_key="read-all-already-read", payload={"read_at": existing_read_at}),
+        Notification(recipient=member, channel="inapp", state="revoked", event_key="read-all-withdrawn"),
+        Notification(recipient=member, channel="inapp", state="pending", event_key="read-all-pending"),
+        Notification(recipient=member, channel="pushplus", state="sent", event_key="read-all-other-channel"),
+        Notification(recipient=other, channel="inapp", state="sent", sent_at=sent_at,
+                     event_key="read-all-other-user"),
+    ])
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(member)
+    csrf = client.get("/api/v1/auth/csrf").json()["data"]["csrf_token"]
+    headers = {"content_type": "application/json", "HTTP_X_TENON_CSRF_TOKEN": csrf}
+    assert client.post("/api/v1/inbox/reminders", {}, **headers).json()["data"]["unread"] == len(unread)
+
+    url = "/api/v1/inbox/read-all"
+    response = client.post(url, {}, **headers)
+    assert response.status_code == 200
+    assert response.json()["data"] == {"updated": len(unread), "unread": 0}
+    page = client.get("/api/v1/inbox", {"page_size": 50}).json()["data"]
+    assert page["count"] == len(unread) + 2
+    assert all(not item["unread"] for item in page["items"])
+
+    payloads = list(Notification.objects.filter(pk__in=[item.pk for item in unread]).values_list("payload", flat=True))
+    assert all(payload["presentation"] == "inbox" for payload in payloads)
+    assert len({payload["read_at"] for payload in payloads}) == 1
+    assert Notification.objects.get(pk=excluded[0].pk).payload["read_at"] == existing_read_at
+    assert all("read_at" not in payload for payload in Notification.objects.filter(
+        pk__in=[item.pk for item in excluded[1:]]
+    ).values_list("payload", flat=True))
+    repeated = client.post(url, {}, **headers)
+    assert repeated.status_code == 200
+    assert repeated.json()["data"] == {"updated": 0, "unread": 0}
+
+
+def test_read_all_requires_authentication_and_session_csrf(members):
+    _, member, _ = members
+    item = Notification.objects.create(recipient=member, channel="inapp", state="sent", event_key="read-all-auth")
+    client = Client(enforce_csrf_checks=True)
+    url = "/api/v1/inbox/read-all"
+    assert client.post(url, {}, content_type="application/json").status_code == 401
+    client.force_login(member)
+    assert client.post(url, {}, content_type="application/json").status_code == 403
+    item.refresh_from_db()
+    assert "read_at" not in item.payload
+
+
 def test_cancellation_stops_queued_delivery_and_withdrawal_redacts_the_inbox(members):
     admin, member, other = members
     campaign = publish(admin, notice_values(member, audience="all", presentation="banner", seconds=None))

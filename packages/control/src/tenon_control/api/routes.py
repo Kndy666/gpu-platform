@@ -17,6 +17,7 @@ ROUTES = [
     ("tasks/<uuid:pk>/shorten", api.shorten, "Shorten your dev environment's reservation", "ShortenRequest"),
     ("inbox", panel_api.inbox_list, "List your inbox", None),
     ("inbox/reminders", panel_api.inbox_reminders, "Collect current reminders", "RemindersRequest"),
+    ("inbox/read-all", panel_api.inbox_read_all, "Mark all inbox notifications as read", "EmptyRequest"),
     ("inbox/<int:pk>", panel_api.inbox_detail, "Read a notification", None),
     ("inbox/<int:pk>/read", panel_api.inbox_read, "Mark a notification as read", "EmptyRequest"),
     ("inbox/<int:pk>/dismiss", panel_api.inbox_dismiss, "Dismiss a banner", "EmptyRequest"),

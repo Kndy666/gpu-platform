@@ -454,6 +454,8 @@ export default {
     openRelated: "打开相关页面",
     withdrawn: "这条通知已被管理员撤回。",
     markRead: "标为已读",
+    markAllRead: "全部已读",
+    markedAllRead: "已将全部通知标为已读",
   },
   transport: {
     modules: {

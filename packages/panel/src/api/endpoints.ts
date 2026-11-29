@@ -863,6 +863,9 @@ export const api = {
   markInboxRead(id: number) {
     return apiRequest<InboxItem>(`/inbox/${id}/read`, { method: "POST", body: {} });
   },
+  markAllInboxRead() {
+    return apiRequest<{ updated: number; unread: number }>("/inbox/read-all", { method: "POST", body: {} });
+  },
   dismissBanner(id: number) {
     return apiRequest<{ dismissed: boolean }>(`/inbox/${id}/dismiss`, { method: "POST", body: {} });
   },

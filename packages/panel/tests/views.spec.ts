@@ -6,10 +6,12 @@ import { i18n } from "@/i18n";
 import { api, type UserProfile } from "@/api/endpoints";
 import { ApiError } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
+import { useNotificationsStore } from "@/stores/notifications";
 import LoginView from "@/views/LoginView.vue";
 import NewRequestView from "@/views/NewRequestView.vue";
 import AccountView from "@/views/AccountView.vue";
 import DatasetsView from "@/views/DatasetsView.vue";
+import InboxView from "@/views/InboxView.vue";
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
 import QuotaFields from "@/components/domain/QuotaFields.vue";
 
@@ -301,5 +303,63 @@ describe("View behavioral contracts", () => {
     await wrapper.find("#grp-res-cpu").setValue("16");
     const emitted = wrapper.emitted("update:modelValue")?.[0]?.[0] as { resource_limits: Record<string, unknown> };
     expect(emitted.resource_limits.cpu).toBe(16);
+  });
+
+  it("InboxView marks all unread notifications as read and disables repeat activation", async () => {
+    const auth = useAuthStore();
+    auth.user = userFixture;
+    auth.initialized = true;
+    const notices = useNotificationsStore();
+    notices.unreadCount = 2;
+
+    vi.spyOn(api, "listInbox").mockResolvedValue({
+      items: [
+        {
+          id: 1,
+          title: "Notice 1",
+          content: "Body 1",
+          link: "",
+          sent_at: "2026-11-29T08:00:00Z",
+          unread: true,
+          withdrawn: false,
+          seconds: null,
+        },
+        {
+          id: 2,
+          title: "Notice 2",
+          content: "Body 2",
+          link: "",
+          sent_at: "2026-11-29T08:01:00Z",
+          unread: true,
+          withdrawn: false,
+          seconds: null,
+        },
+      ],
+      count: 2,
+      page: 1,
+      page_size: 20,
+      next_page: null,
+    });
+    const markAllSpy = vi.spyOn(api, "markAllInboxRead").mockResolvedValue({ updated: 2, unread: 0 });
+    vi.spyOn(api, "pollReminders").mockResolvedValue({ unread: 0, toasts: [], banners: [], remove: [] });
+
+    const wrapper = mount(InboxView, {
+      global: { plugins: [i18n], stubs: { RouterLink: true } },
+    });
+    await flushPromises();
+
+    const button = wrapper.find('[data-testid="inbox-mark-all-read"]');
+    expect(button.attributes("aria-disabled")).toBe("false");
+
+    await button.trigger("click");
+    await flushPromises();
+
+    expect(markAllSpy).toHaveBeenCalledTimes(1);
+    expect(notices.unreadCount).toBe(0);
+    expect(button.attributes("aria-disabled")).toBe("true");
+
+    await button.trigger("click");
+    await flushPromises();
+    expect(markAllSpy).toHaveBeenCalledTimes(1);
   });
 });

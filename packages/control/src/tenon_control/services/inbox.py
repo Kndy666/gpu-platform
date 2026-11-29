@@ -25,6 +25,7 @@ from .pages import history_page
 
 
 PENDING = ("pending", "sending")
+UNREAD = Q(payload__read_at__isnull=True) | Q(payload__read_at=None) | Q(payload__read_at="")
 PRESENTATIONS = [("toast", tr("Bottom-right reminder")), ("banner", tr("Top banner")), ("inbox", tr("Inbox only"))]
 AUDIENCES = [("member", tr("One user")), ("group", tr("User group")), ("all", tr("All active users"))]
 SUBMISSION_SALT = "tenon.send-notice-direct"
@@ -40,6 +41,11 @@ def recipients_of(campaign):
 
 def inbox_for(actor):
     return Notification.objects.filter(recipient=actor, channel=IN_APP_CHANNEL, state__in=("sent", "revoked"))
+
+
+def lock_inbox_recipient(actor):
+    # Serialize inbox operations that lock multiple notifications for the same recipient.
+    get_user_model().objects.select_for_update().only("pk").get(pk=actor.pk)
 
 
 def inbox_item(item):
@@ -76,6 +82,19 @@ def read_notice(actor, pk):
 
 
 @authenticated
+@transaction.atomic
+def read_all_notices(actor):
+    lock_inbox_recipient(actor)
+    unread = inbox_for(actor).filter(UNREAD, state="sent")
+    items = list(unread.select_for_update().only("payload"))
+    read_at = timezone.now().isoformat()
+    for item in items:
+        item.payload["read_at"] = read_at
+    updated = Notification.objects.bulk_update(items, ["payload"], batch_size=500)
+    return result({"updated": updated, "unread": unread.count()})
+
+
+@authenticated
 def notice_detail(actor, pk):
     return result({"notice": inbox_item(find(inbox_for(actor), pk=pk))})
 
@@ -93,13 +112,14 @@ def dismiss_banner(actor, pk):
 @authenticated
 @transaction.atomic
 def reminders(actor, *, displayed=()):
+    lock_inbox_recipient(actor)
     sent = inbox_for(actor).filter(state="sent")
-    unread = sent.filter(payload__read_at__isnull=True)
+    unread = sent.filter(UNREAD)
     current_time = timezone.now().astimezone(utc.utc)
     now = current_time.isoformat()
     active = sent.filter(Q(payload__expires_at__isnull=True) | Q(payload__expires_at__gt=now))
     banners = active.filter(payload__presentation="banner", payload__dismissed_at__isnull=True)
-    candidates = active.filter(payload__read_at__isnull=True, payload__shown_at__isnull=True).filter(
+    candidates = active.filter(UNREAD, payload__shown_at__isnull=True).filter(
         Q(payload__presentation="toast") | Q(payload__presentation__isnull=True)
     )
     toasts = list(candidates.select_for_update().order_by("-sent_at", "-pk")[:3])
@@ -287,7 +307,7 @@ def history_rows(items):
             sent=Count("id", filter=Q(state="sent")),
             revoked=Count("id", filter=Q(state="revoked")),
             failed=Count("id", filter=Q(state="failed")),
-            read=Count("id", filter=Q(payload__read_at__isnull=False)),
+            read=Count("id", filter=~UNREAD),
         )
     }
     return [_history_row(item, counts.get(item.pk, {})) for item in items]

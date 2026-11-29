@@ -181,6 +181,7 @@ OPERATION_RESPONSES = {
     "inbox_list": Envelope[Page[schemas.InboxItem]],
     "inbox_detail": Envelope[schemas.InboxItem],
     "inbox_read": Envelope[schemas.InboxItem],
+    "inbox_read_all": Envelope[schemas.InboxReadAllData],
     "inbox_reminders": Envelope[schemas.RemindersData],
     "inbox_dismiss": Envelope[schemas.DismissData],
     "notice_composer": Envelope[schemas.ComposerData],

@@ -88,6 +88,11 @@ def inbox_read(request, pk):
 
 
 @endpoint("POST")
+def inbox_read_all(request):
+    return success(inbox.read_all_notices(request.user).data)
+
+
+@endpoint("POST")
 def inbox_dismiss(request, pk):
     inbox.dismiss_banner(request.user, pk)
     return success({"dismissed": True})
