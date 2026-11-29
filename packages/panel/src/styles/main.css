@@ -703,6 +703,17 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+
+  .perf-region {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 420px;
+  }
+
+  @supports not (content-visibility: auto) {
+    .perf-region {
+      contain: layout style paint;
+    }
+  }
 }
 
 @media (forced-colors: active) {

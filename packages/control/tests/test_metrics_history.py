@@ -1,4 +1,6 @@
 from datetime import datetime, timezone
+import gzip
+import json
 import os
 
 import pytest
@@ -58,6 +60,109 @@ def test_archive_rolls_up_unique_samples_and_retains_gaps(tmp_path):
     assert older["step"] == HOUR and older["series"][0][1:] == [15, 0, 30, 2]
     archive.maintain(blocks, now + 365 * DAY)
     assert not blocks
+
+
+def test_queries_share_blocks_across_metrics_and_archive_instances(tmp_path, monkeypatch):
+    archive = MetricsArchive(tmp_path, 32 * MIB, 0)
+    pending = PendingMetrics()
+    for node, cpu in [(1, 10), (2, 20)]:
+        received = sample(HOUR_START, cpu, [{"uuid": "device-0", "name": "GPU", "utilization_percent": 75}])
+        pending.add(node, {**received, "memory": {"percent": 50}}, HOUR_START)
+    pending.flush(archive, {}, HOUR_START + 90)
+    reads = []
+    open_block = gzip.open
+
+    def track(path, *args, **kwargs):
+        reads.append(path)
+        return open_block(path, *args, **kwargs)
+
+    monkeypatch.setattr(gzip, "open", track)
+    for node, metric, expected in [(1, "cpu", 10), (2, "cpu", 20), (1, "memory", 50), (1, "device_load", 75)]:
+        query = MetricsArchive(tmp_path, 32 * MIB, 0)
+        result = query.series(node, HOUR_START, HOUR_START + MINUTE, metric, "", HOUR_START + 90)
+        assert result["series"][0][1:] == [expected, expected, expected, 1]
+
+    result["choices"]["device_load/device-0"]["model"] = "Changed"
+    later = archive.series(1, HOUR_START, HOUR_START + MINUTE, "device_load", "", HOUR_START + 90)
+    assert later["choices"]["device_load/device-0"]["model"] == "GPU"
+    assert reads == [archive.name(MINUTE, node, HOUR_START) for node in (1, 2)]
+
+
+@pytest.mark.parametrize("changed", ["mtime", "size"])
+def test_query_reloads_a_replaced_block(tmp_path, changed):
+    archive = MetricsArchive(tmp_path, 32 * MIB, 0)
+    path = archive.name(MINUTE, 1, HOUR_START)
+
+    def encode(value):
+        return gzip.compress(json.dumps({
+            "version": 1,
+            "labels": {"cpu/": {"label": ""}},
+            "points": {str(HOUR_START): {"cpu/": [value, value, value, 1]}},
+        }).encode(), mtime=0)
+
+    before, after = encode(10), encode(90)
+    size = max(len(before), len(after))
+    path.write_bytes(before.ljust(size, b"\0"))
+    stat = path.stat()
+    query = (1, HOUR_START, HOUR_START + MINUTE, "cpu", "", HOUR_START + 90)
+    assert archive.series(*query)["series"][0][1] == 10
+
+    replacement = tmp_path / "replacement"
+    replacement.write_bytes(after.ljust(size + (1 if changed == "size" else 0), b"\0"))
+    mtime = stat.st_mtime_ns + (2_000_000_000 if changed == "mtime" else 0)
+    os.utime(replacement, ns=(stat.st_atime_ns, mtime))
+    replacement.replace(path)
+    updated = path.stat()
+    assert (updated.st_mtime_ns != stat.st_mtime_ns) == (changed == "mtime")
+    assert (updated.st_size != stat.st_size) == (changed == "size")
+    assert archive.series(*query)["series"][0][1] == 90
+
+
+def test_pending_updates_become_visible_only_after_the_block_is_saved(tmp_path, monkeypatch):
+    archive = MetricsArchive(tmp_path, 32 * MIB, 0)
+    pending = PendingMetrics()
+    blocks = {}
+    now = HOUR_START + 2 * MINUTE + 30
+    pending.add(1, sample(HOUR_START, 10), HOUR_START)
+    pending.flush(archive, blocks, HOUR_START + MINUTE + 30)
+    query = (1, HOUR_START, HOUR_START + 2 * MINUTE, "cpu", "", now)
+
+    def values():
+        return [point[1] for point in archive.series(*query)["series"]]
+
+    assert values() == [10, None]
+    save = archive.save
+
+    def save_after_check(step, node, start, data, existing_blocks):
+        assert values() == [10, None]
+        save(step, node, start, data, existing_blocks)
+
+    monkeypatch.setattr(archive, "save", save_after_check)
+    next_minute = HOUR_START + MINUTE
+    pending.add(1, sample(next_minute, 20), next_minute)
+    assert pending.flush(archive, blocks, now)
+    assert values() == [10, 20]
+
+
+def test_resolution_checks_a_daily_fallback_once_per_node(tmp_path, monkeypatch):
+    archive = MetricsArchive(tmp_path, 32 * MIB, 0)
+    day = floor(HOUR_START, DAY)
+    start, end = day + DAY - HOUR, day + DAY + 4 * HOUR
+    targets = [(node, date) for node in (1, 2) for date in (day, day + DAY)]
+    for node, date in targets:
+        hours = [str(day + DAY + 2 * HOUR)] if (node, date) == targets[-1] else []
+        archive.save(900, node, date, {"labels": {}, "points": {}, "hours": hours}, {})
+    checked = []
+    read = archive.read
+
+    def track(path, *, cached=False):
+        assert cached
+        checked.append(path)
+        return read(path, cached=cached)
+
+    monkeypatch.setattr(archive, "read", track)
+    assert archive.resolution([1, 2], start, end, end) == 900
+    assert checked == [archive.name(900, node, date) for node, date in targets]
 
 
 @pytest.mark.parametrize("constraint", ["disk", "quota"])

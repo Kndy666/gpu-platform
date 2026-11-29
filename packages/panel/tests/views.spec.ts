@@ -12,6 +12,7 @@ import NewRequestView from "@/views/NewRequestView.vue";
 import AccountView from "@/views/AccountView.vue";
 import DatasetsView from "@/views/DatasetsView.vue";
 import InboxView from "@/views/InboxView.vue";
+import PerformanceView from "@/views/admin/PerformanceView.vue";
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
 import QuotaFields from "@/components/domain/QuotaFields.vue";
 
@@ -361,5 +362,74 @@ describe("View behavioral contracts", () => {
     await button.trigger("click");
     await flushPromises();
     expect(markAllSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("PerformanceView aborts superseded history requests and reuses recent cache on metric toggle", async () => {
+    const auth = useAuthStore();
+    auth.user = { ...userFixture, is_staff: true };
+    auth.initialized = true;
+
+    vi.spyOn(api, "getPerformance").mockResolvedValue({
+      nodes: [],
+      archive: { used_mib: 12, max_mib: 256, last_at: "2026-11-29T08:00:00Z" },
+      archive_notice: null,
+    } as never);
+
+    const makeHistory = (metric: string, label: string) => ({
+      history: {
+        timestamps: [1764403200000, 1764403260000],
+        nodes: [{ id: 1, name: "main", color: 0, points: [[10, 8, 12, 1], [15, 11, 18, 1]], mean: 12.5, peak: 18, samples: 2 }],
+        step: 60,
+        label,
+        unit: "%",
+        days: 1,
+        has_data: true,
+        zone: "Asia/Shanghai",
+        coverage_note: null,
+      },
+      history_nodes: [{ id: 1, name: "main", selected: true }],
+      history_ranges: [1, 7],
+      history_metric: metric,
+      history_metrics: { cpu: "CPU usage", memory: "Memory usage", disk: "Disk usage" },
+    });
+
+    const signals: AbortSignal[] = [];
+    const memoryResolvers: Array<(value: unknown) => void> = [];
+    const historySpy = vi.spyOn(api, "getPerformanceHistory").mockImplementation((query, signal) => {
+      if (signal) signals.push(signal);
+      if (query.metric === "memory") {
+        return new Promise((resolve) => {
+          memoryResolvers.push(resolve);
+        }) as never;
+      }
+      return Promise.resolve(makeHistory(query.metric ?? "cpu", query.metric === "disk" ? "Disk usage" : "CPU usage")) as never;
+    });
+
+    const wrapper = mount(PerformanceView, {
+      global: { plugins: [i18n], stubs: { EChartBox: true } },
+    });
+    await flushPromises();
+    expect(historySpy).toHaveBeenCalledTimes(1);
+
+    const metricSelect = wrapper.find('select[aria-label="Metric"]');
+    await metricSelect.setValue("memory");
+    await flushPromises();
+    expect(historySpy).toHaveBeenCalledTimes(2);
+    expect(signals[1]?.aborted).toBe(false);
+
+    // Switch again before memory resolves -> memory request must be aborted
+    await metricSelect.setValue("disk");
+    await flushPromises();
+    expect(signals[1]?.aborted).toBe(true);
+    expect(historySpy).toHaveBeenCalledTimes(3);
+    memoryResolvers[0]?.(makeHistory("memory", "Memory usage"));
+    await flushPromises();
+
+    // Switching back to cpu hits client cache (no 4th HTTP request)
+    await metricSelect.setValue("cpu");
+    await flushPromises();
+    expect(historySpy).toHaveBeenCalledTimes(3);
+
+    wrapper.unmount();
   });
 });

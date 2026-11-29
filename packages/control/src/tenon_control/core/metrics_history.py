@@ -1,8 +1,10 @@
 """Compressed host telemetry stored on the control state volume."""
 
 from collections import defaultdict
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import lru_cache
 import gzip
 import json
 import logging
@@ -46,6 +48,23 @@ def floor(timestamp: int, step: int) -> int:
 def allocated_bytes(path: Path) -> int:
     stat = path.stat()
     return stat.st_blocks * 512
+
+
+def _load_block(path: Path) -> dict:
+    with gzip.open(path, "rb") as stream:
+        contents = stream.read(MAX_BLOCK + 1)
+    if len(contents) > MAX_BLOCK:
+        raise ValueError("Metrics archive block is too large")
+    data = json.loads(contents)
+    if data.get("version") != 1 or not isinstance(data.get("points"), dict) or not isinstance(data.get("labels"), dict):
+        raise ValueError("Invalid metrics archive block")
+    return data
+
+
+@lru_cache(maxsize=512)
+def _cached_block(path: str, _mtime_ns: int, _size: int) -> dict:
+    # Share successful reads across archive instances in the same web process.
+    return _load_block(Path(path))
 
 
 def collect(series: dict, key: str, value: list) -> None:
@@ -120,16 +139,13 @@ class MetricsArchive:
         return self.root / f"{step}-{node}-{floor(time, TIERS[step][0])}.json.gz"
 
     @staticmethod
-    def read(path: Path) -> dict:
+    def read(path: Path, *, cached: bool = False) -> dict:
+        """Read a block. Only queries may opt in to sharing the decoded data."""
         try:
-            with gzip.open(path, "rb") as stream:
-                contents = stream.read(MAX_BLOCK + 1)
-            if len(contents) > MAX_BLOCK:
-                raise ValueError("Metrics archive block is too large")
-            data = json.loads(contents)
-            if data.get("version") != 1 or not isinstance(data.get("points"), dict) or not isinstance(data.get("labels"), dict):
-                raise ValueError("Invalid metrics archive block")
-            return data
+            if cached:
+                stat = path.stat()
+                return _cached_block(str(path), stat.st_mtime_ns, stat.st_size)
+            return _load_block(path)
         except FileNotFoundError:
             return {"labels": {}, "points": {}}
         except (OSError, EOFError, ValueError, AttributeError):
@@ -261,13 +277,13 @@ class MetricsArchive:
             if lower >= upper:
                 continue
             for block in range(floor(lower, span), upper, span):
-                data = self.read(self.name(source, node, block))
+                data = self.read(self.name(source, node, block), cached=True)
                 window_start, window_end = max(lower, block), min(upper, block + span)
                 if source == MINUTE and not data["points"]:
                     # Disk-pressure cleanup can leave a coarser copy of a recent hour.
                     day = floor(block, DAY)
                     if day not in grouped:
-                        grouped[day] = self.read(self.name(900, node, day))
+                        grouped[day] = self.read(self.name(900, node, day), cached=True)
                     if str(block) in grouped[day].get("hours", []):
                         yield 900, window_start, window_end, grouped[day]
                         continue
@@ -282,10 +298,15 @@ class MetricsArchive:
         start = max(start, cutoffs[HOUR])
         source_step = MINUTE if start >= cutoffs[MINUTE] else 900 if start >= cutoffs[900] else HOUR
         if source_step == MINUTE and end - start <= MAX_POINTS * MINUTE:
-            hours = range(floor(start, HOUR), end, HOUR)
-            if any(not self.name(MINUTE, node, hour).exists() and str(hour) in self.read(
-                self.name(900, node, hour)
-            ).get("hours", []) for node in nodes for hour in hours):
+            missing: dict[tuple[int, int], set[str]] = defaultdict(set)
+            for node in nodes:
+                for hour in range(floor(start, HOUR), end, HOUR):
+                    if not self.name(MINUTE, node, hour).exists():
+                        missing[node, floor(hour, DAY)].add(str(hour))
+            if any(
+                not hours.isdisjoint(self.read(self.name(900, node, day), cached=True).get("hours", []))
+                for (node, day), hours in missing.items()
+            ):
                 source_step = 900
         points_per_node = min(MAX_POINTS, max(375, 8000 // max(1, len(nodes))))
         return next(size for size in (MINUTE, 900, HOUR, 4 * HOUR, DAY)
@@ -327,7 +348,7 @@ class MetricsArchive:
             value = points.get(stamp, {}).get(key)
             values.append([stamp * 1000, round(value[0] / value[3], 3), value[1], value[2], value[3]]
                           if value else [stamp * 1000, None, None, None, 0])
-        return {"series": values, "step": step, "choices": labels, "selected": key,
+        return {"series": values, "step": step, "choices": deepcopy(labels), "selected": key,
                 "has_data": any(value[4] for value in values), "first_metric_at": first_metric_at}
 
 

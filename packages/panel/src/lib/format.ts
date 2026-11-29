@@ -79,15 +79,39 @@ export function formatGpuMemory(gib: number | null | undefined): string {
   return `${compactNumber(gib, 2)} GiB`;
 }
 
+const dateTimeFormatCache = new Map<string, Intl.DateTimeFormat>();
+
+function getDateTimeFormatter(
+  cacheKey: string,
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  let formatter = dateTimeFormatCache.get(cacheKey);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, options);
+    if (dateTimeFormatCache.size >= 64) {
+      dateTimeFormatCache.clear();
+    }
+    dateTimeFormatCache.set(cacheKey, formatter);
+  }
+  return formatter;
+}
+
+function parseDateValue(value: string | number | Date | null | undefined): Date | null {
+  if (value === null || value === undefined || value === "") return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 export function formatDateTime(
-  iso: string | null | undefined,
+  value: string | number | Date | null | undefined,
   locale = "en",
   timeZone = "Asia/Shanghai",
 ): string {
-  if (!iso) return "—";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(locale === "zh-hans" ? "zh-CN" : "en-US", {
+  const date = parseDateValue(value);
+  if (!date) return "—";
+  const loc = locale === "zh-hans" ? "zh-CN" : "en-US";
+  const formatter = getDateTimeFormatter(`dt:${loc}:${timeZone}`, loc, {
     timeZone,
     year: "numeric",
     month: "2-digit",
@@ -95,48 +119,50 @@ export function formatDateTime(
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).format(date);
+  });
+  return formatter.format(date);
 }
 
 export function formatShortDateTime(
-  iso: string | null | undefined,
+  value: string | number | Date | null | undefined,
   locale = "en",
   timeZone = "Asia/Shanghai",
 ): string {
-  if (!iso) return "—";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(locale === "zh-hans" ? "zh-CN" : "en-US", {
+  const date = parseDateValue(value);
+  if (!date) return "—";
+  const loc = locale === "zh-hans" ? "zh-CN" : "en-US";
+  const formatter = getDateTimeFormatter(`sdt:${loc}:${timeZone}`, loc, {
     timeZone,
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).format(date);
+  });
+  return formatter.format(date);
 }
 
 export function formatTimeOnly(
-  iso: string | null | undefined,
+  value: string | number | Date | null | undefined,
   locale = "en",
   timeZone = "Asia/Shanghai",
 ): string {
-  if (!iso) return "—";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(locale === "zh-hans" ? "zh-CN" : "en-US", {
+  const date = parseDateValue(value);
+  if (!date) return "—";
+  const loc = locale === "zh-hans" ? "zh-CN" : "en-US";
+  const formatter = getDateTimeFormatter(`t:${loc}:${timeZone}`, loc, {
     timeZone,
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).format(date);
+  });
+  return formatter.format(date);
 }
 
 export function toLocalDateTimeInput(iso: string | null | undefined, timeZone = "Asia/Shanghai"): string {
-  if (!iso) return "";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  const parts = new Intl.DateTimeFormat("en-CA", {
+  const date = parseDateValue(iso);
+  if (!date) return "";
+  const formatter = getDateTimeFormatter(`input:en-CA:${timeZone}`, "en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",
@@ -144,7 +170,8 @@ export function toLocalDateTimeInput(iso: string | null | undefined, timeZone = 
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).formatToParts(date);
+  });
+  const parts = formatter.formatToParts(date);
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
   return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
 }
@@ -157,12 +184,13 @@ export function localInputToOffsetIso(localValue: string, offset = "+08:00"): st
 }
 
 export function todayInZone(timeZone = "Asia/Shanghai"): string {
-  return new Intl.DateTimeFormat("en-CA", {
+  const formatter = getDateTimeFormatter(`day:en-CA:${timeZone}`, "en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date());
+  });
+  return formatter.format(new Date());
 }
 
 export async function copyToClipboard(text: string): Promise<boolean> {

@@ -26,12 +26,16 @@ const paused = ref(false);
 
 // History state
 const history = ref<PerformanceHistoryData | null>(null);
+const historyLoading = ref(false);
 const historyMetric = ref("cpu");
 const historyDays = ref(1);
 const selectedNodeIds = ref<string[]>([]);
 const chartRef = ref<InstanceType<typeof EChartBox> | null>(null);
 
 let timer: number | null = null;
+let historyController: AbortController | null = null;
+const HISTORY_CACHE_TTL_MS = 30_000;
+const historyCache = new Map<string, { at: number; data: PerformanceHistoryData }>();
 const palette = ["#b85332", "#3e6790", "#296b4f", "#955b14", "#7b528c", "#507b82"];
 
 async function loadLive() {
@@ -46,19 +50,62 @@ async function loadLive() {
   }
 }
 
-async function loadHistory() {
+function historyCacheKey(metric: string, days: number, nodes: string[]): string {
+  return `${metric}|${days}|${[...nodes].sort().join(",")}`;
+}
+
+async function loadHistory(forceRefresh = false) {
+  const nodes = selectedNodeIds.value.length ? selectedNodeIds.value : undefined;
+  const cacheKey = historyCacheKey(historyMetric.value, historyDays.value, nodes ?? []);
+  if (!forceRefresh) {
+    const cached = historyCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < HISTORY_CACHE_TTL_MS) {
+      historyController?.abort();
+      historyController = null;
+      historyLoading.value = false;
+      history.value = cached.data;
+      return;
+    }
+  }
+
+  historyController?.abort();
+  const controller = new AbortController();
+  historyController = controller;
+  historyLoading.value = true;
   try {
-    const res = await api.getPerformanceHistory({
-      metric: historyMetric.value,
-      days: historyDays.value,
-      nodes: selectedNodeIds.value.length ? selectedNodeIds.value : undefined,
-    });
+    const res = await api.getPerformanceHistory(
+      {
+        metric: historyMetric.value,
+        days: historyDays.value,
+        nodes,
+      },
+      controller.signal,
+    );
+    if (controller.signal.aborted) return;
     history.value = res;
     if (!selectedNodeIds.value.length) {
       selectedNodeIds.value = res.history_nodes.filter((n) => n.selected).map((n) => String(n.id));
     }
-  } catch {
+    const resolvedKey = historyCacheKey(
+      historyMetric.value,
+      historyDays.value,
+      selectedNodeIds.value,
+    );
+    if (historyCache.size >= 60) {
+      const oldestKey = historyCache.keys().next().value;
+      if (oldestKey) historyCache.delete(oldestKey);
+    }
+    const entry = { at: Date.now(), data: res };
+    historyCache.set(cacheKey, entry);
+    historyCache.set(resolvedKey, entry);
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") return;
     // Retain existing history view
+  } finally {
+    if (historyController === controller) {
+      historyController = null;
+      historyLoading.value = false;
+    }
   }
 }
 
@@ -85,10 +132,9 @@ function resetZoom() {
   chartRef.value?.dispatchAction({ type: "dataZoom", start: 0, end: 100 });
 }
 
-function timestampToIso(ts: number): string {
+function toUnixMs(ts: number): number {
   // Backend sends Unix milliseconds; support seconds defensively too
-  const ms = ts > 1e11 ? ts : ts * 1000;
-  return new Date(ms).toISOString();
+  return ts > 1e11 ? ts : ts * 1000;
 }
 
 const historyChartOption = computed<EChartsCoreOption>(() => {
@@ -107,8 +153,9 @@ const historyChartOption = computed<EChartsCoreOption>(() => {
   const tooltipBg = isDark ? "#262523" : "#ffffff";
 
   const zone = h.zone || auth.timeZone;
-  const xShort = h.timestamps.map((ts) => formatShortDateTime(timestampToIso(ts), locale.current, zone));
-  const xFull = h.timestamps.map((ts) => formatDateTime(timestampToIso(ts), locale.current, zone));
+  const activeLocale = locale.current;
+  const xShort = h.timestamps.map((ts) => formatShortDateTime(toUnixMs(ts), activeLocale, zone));
+  const denseSeries = h.timestamps.length > 400;
 
   return {
     tooltip: {
@@ -120,7 +167,9 @@ const historyChartOption = computed<EChartsCoreOption>(() => {
         const list = Array.isArray(params) ? params : [];
         if (!list.length) return "";
         const idx = Number((list[0] as { dataIndex?: number }).dataIndex ?? 0);
-        const header = `<div style="font-weight:600;margin-bottom:4px">${xFull[idx] ?? ""}</div>`;
+        const ts = h.timestamps[idx];
+        const title = ts != null ? formatDateTime(toUnixMs(ts), activeLocale, zone) : "";
+        const header = `<div style="font-weight:600;margin-bottom:4px">${title}</div>`;
         const rows = list
           .map((item) => {
             const p = item as { marker?: string; seriesName?: string; value?: number | null };
@@ -186,7 +235,8 @@ const historyChartOption = computed<EChartsCoreOption>(() => {
     series: h.nodes.map((node, i) => ({
       name: node.name,
       type: "line",
-      smooth: 0.2,
+      smooth: denseSeries ? false : 0.2,
+      sampling: "lttb",
       showSymbol: false,
       lineStyle: { width: 2 },
       itemStyle: { color: palette[i % palette.length] },
@@ -199,12 +249,14 @@ watch([refreshSeconds, paused], restartTimer);
 watch([historyMetric, historyDays], () => void loadHistory());
 
 onMounted(async () => {
-  await Promise.all([loadLive(), loadHistory()]);
+  await Promise.all([loadLive(), loadHistory(true)]);
   restartTimer();
 });
 
 onBeforeUnmount(() => {
   if (timer !== null) window.clearInterval(timer);
+  historyController?.abort();
+  historyController = null;
 });
 </script>
 
@@ -247,7 +299,7 @@ onBeforeUnmount(() => {
 
     <!-- Live per-server telemetry -->
     <section class="grid grid-cols-1 gap-4 xl:grid-cols-2">
-      <article v-for="node in live?.nodes || []" :key="node.id" class="card space-y-4 p-5">
+      <article v-for="node in live?.nodes || []" :key="node.id" class="card perf-region space-y-4 p-5">
         <div class="flex items-start justify-between gap-3">
           <div>
             <h2 class="text-base font-semibold text-ink">{{ node.name }}</h2>
@@ -359,9 +411,12 @@ onBeforeUnmount(() => {
     </section>
 
     <!-- Historical Trends -->
-    <section v-if="history" class="card space-y-4 p-5">
+    <section v-if="history" class="card perf-region space-y-4 p-5" :aria-busy="historyLoading || undefined">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2>{{ t("admin.historyTitle") }}</h2>
+        <div class="flex items-center gap-2">
+          <h2>{{ t("admin.historyTitle") }}</h2>
+          <RefreshCw v-if="historyLoading" class="size-3.5 animate-spin text-muted" aria-hidden="true" />
+        </div>
         <div class="flex flex-wrap items-center gap-2">
           <select v-model="historyMetric" class="field-input min-h-8 w-auto py-1 text-xs" :aria-label="t('admin.metric')">
             <option v-for="(label, key) in history.history_metrics" :key="key" :value="key">{{ label }}</option>
@@ -394,14 +449,16 @@ onBeforeUnmount(() => {
 
       <p v-if="history.history.coverage_note" class="text-xs text-muted">{{ history.history.coverage_note }}</p>
 
-      <EChartBox
-        v-if="history.history.has_data"
-        ref="chartRef"
-        :option="historyChartOption"
-        height="360px"
-        :aria-label="history.history.label"
-      />
-      <p v-else class="py-10 text-center text-sm text-muted">{{ t("admin.noSamples") }}</p>
+      <div class="transition-opacity duration-150" :class="historyLoading ? 'opacity-65' : 'opacity-100'">
+        <EChartBox
+          v-if="history.history.has_data"
+          ref="chartRef"
+          :option="historyChartOption"
+          height="360px"
+          :aria-label="history.history.label"
+        />
+        <p v-else class="py-10 text-center text-sm text-muted">{{ t("admin.noSamples") }}</p>
+      </div>
 
       <details v-if="history.history.has_data" class="app-disclosure border-t border-border-subtle pt-3">
         <summary class="btn btn-ghost btn-sm inline-flex select-none items-center gap-1.5">

@@ -43,26 +43,50 @@ const containerRef = ref<HTMLElement | null>(null);
 const theme = useThemeStore();
 let chart: ECharts | null = null;
 let observer: ResizeObserver | null = null;
+let rafId: number | null = null;
+let cachedThemeKey = "";
+let cachedInkMuted = "#67655f";
+let cachedFontFamily = "";
 
-function render() {
+function readThemeTokens() {
+  const key = theme.resolvedTheme;
+  if (cachedThemeKey === key) return;
+  const style = getComputedStyle(document.documentElement);
+  cachedInkMuted = style.getPropertyValue("--ink-muted").trim() || "#67655f";
+  cachedFontFamily = style.getPropertyValue("--font-sans").trim();
+  cachedThemeKey = key;
+}
+
+function render(shouldResize = false) {
   if (!containerRef.value) return;
+  let initialized = false;
   if (!chart) {
     chart = echarts.init(containerRef.value, undefined, { renderer: "canvas" });
     chart.on("click", (params) => {
       emit("chartClick", params as ECElementEvent);
     });
+    initialized = true;
   }
-  const style = getComputedStyle(document.documentElement);
-  const inkMuted = style.getPropertyValue("--ink-muted").trim() || "#67655f";
+  readThemeTokens();
   chart.setOption(
     {
       animation: false,
-      textStyle: { color: inkMuted, fontFamily: style.getPropertyValue("--font-sans").trim() },
+      textStyle: { color: cachedInkMuted, fontFamily: cachedFontFamily },
       ...props.option,
     },
     true,
   );
-  chart.resize();
+  if (shouldResize && !initialized) {
+    chart.resize();
+  }
+}
+
+function scheduleRender(shouldResize = false) {
+  if (rafId !== null) cancelAnimationFrame(rafId);
+  rafId = requestAnimationFrame(() => {
+    rafId = null;
+    render(shouldResize);
+  });
 }
 
 function dispatchAction(payload: Parameters<ECharts["dispatchAction"]>[0]) {
@@ -72,7 +96,7 @@ function dispatchAction(payload: Parameters<ECharts["dispatchAction"]>[0]) {
 defineExpose({ dispatchAction });
 
 onMounted(() => {
-  render();
+  render(false);
   if (containerRef.value) {
     observer = new ResizeObserver(() => {
       if (containerRef.value?.clientWidth && containerRef.value?.clientHeight) {
@@ -83,11 +107,22 @@ onMounted(() => {
   }
 });
 
-watch([() => props.option, () => props.height, () => theme.resolvedTheme], () => {
-  requestAnimationFrame(render);
+watch([() => props.option, () => theme.resolvedTheme], () => {
+  scheduleRender(false);
 });
 
+watch(
+  () => props.height,
+  () => {
+    scheduleRender(true);
+  },
+);
+
 onBeforeUnmount(() => {
+  if (rafId !== null) {
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  }
   observer?.disconnect();
   chart?.dispose();
   chart = null;
