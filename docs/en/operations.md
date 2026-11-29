@@ -97,21 +97,23 @@ On an ARM64 Ascend 310P server, set `slots.gpu.module: ascend` and provide image
 
 ## Upgrade, back up, or uninstall
 
-Put all execution servers into maintenance mode and wait for active and queued tasks to finish or stop. On the control host:
+For an upgrade, put the target execution node into maintenance mode and wait for its queued, starting, and running tasks to finish or stop. Other nodes can continue running jobs. A control-only host has no execution-node check. On the control host, upgrade `main` or export a report for a worker:
 
 ```bash
 sudo tenonctl upgrade --config cluster.yaml --host main
 sudo tenonctl maintenance-report --config cluster.yaml --host main \
-  --output /tmp/tenon-maintenance.json
+  --target compute-a --output /tmp/tenon-maintenance.json
 ```
 
-Copy the maintenance report to each worker server through your administrative connection, then run:
+Copy the report to `compute-a` through your administrative connection, then run:
 
 ```bash
 sudo tenonctl upgrade --config cluster.yaml --host compute-a \
   --maintenance-reports /tmp/tenon-maintenance.json
 ```
 
-Maintenance reports must cover every configured server, match the cluster file, and be less than 60 seconds old. Generate a fresh report for each worker and remove the copied file afterward. Failed readiness checks stop the command before any service shuts down.
+A worker upgrade requires a report for that worker only, with a matching cluster configuration and a node observation at most 60 seconds old. The installer also checks the worker's live local state and repeats the checks immediately before stopping services. Export a fresh report for each upgrade and remove the copy afterward.
 
-Back up the database, `.env`, node keys, `metrics-history/`, registry state, allocation records, and data volumes together. To uninstall, replace `upgrade` with `uninstall` using the same maintenance report workflow; uninstall stops Compose and removes module-owned host setup while preserving user data and pre-existing resources.
+When an interruption is acceptable, add `--allow-active-tasks` to `upgrade` and to `maintenance-report` if the worker has active tasks at export time. Keep the target in maintenance mode. LXCFS package or service configuration changes still require workloads using its resource views to stop.
+
+Back up the database, `.env`, node keys, `metrics-history/`, registry state, allocation records, and data volumes together. Uninstall requires every execution node to be in maintenance mode with no active tasks. For worker uninstall, export `maintenance-report` without `--target` and pass that report to `uninstall --maintenance-reports`. Uninstall stops Compose and removes module-owned host setup while preserving user data and pre-existing resources.

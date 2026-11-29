@@ -97,21 +97,23 @@ hosts:
 
 ## 升级、备份与卸载
 
-先将所有执行服务器切换为维护模式，等待运行中和排队的任务结束或停止。在控制主机执行：
+升级执行节点前，将目标节点切换为维护模式，等待排队中、启动中和运行中的任务结束或停止。其他节点可继续运行任务。仅承担控制角色的主机无需检查执行节点状态。在控制主机上升级 `main`，或为远程执行节点导出报告。
 
 ```bash
 sudo tenonctl upgrade --config cluster.yaml --host main
 sudo tenonctl maintenance-report --config cluster.yaml --host main \
-  --output /tmp/tenon-maintenance.json
+  --target compute-a --output /tmp/tenon-maintenance.json
 ```
 
-通过管理通道将维护报告复制到执行服务器后执行：
+通过管理通道将报告复制到 `compute-a`，再执行以下命令。
 
 ```bash
 sudo tenonctl upgrade --config cluster.yaml --host compute-a \
   --maintenance-reports /tmp/tenon-maintenance.json
 ```
 
-维护报告必须覆盖全部已配置服务器、与当前集群配置一致且生成时间在 60 秒以内。每台执行服务器应使用最新导出的报告，完成后删除副本。就绪检查失败会在停止服务前中止操作。
+远程节点升级须使用仅包含该节点的报告。报告中的配置摘要必须匹配当前集群配置，节点观测时间须在 60 秒以内。安装器也会查询目标节点的实时本机状态，并在停止服务前重新检查。每次升级时重新导出报告，完成后删除副本。
 
-备份时需一并保存数据库、`.env`、节点密钥、`metrics-history/`、镜像仓库状态、加速卡分配记录与数据卷。卸载流程与升级一致，将 `upgrade` 替换为 `uninstall` 即可；卸载会停止 Compose 并清理模块托管的主机配置，保留用户数据与已有基础设施。
+确认可以接受短时中断时，可给 `upgrade` 加上 `--allow-active-tasks`。如果导出报告时目标节点已有活跃任务，也给 `maintenance-report` 加上此参数。目标节点仍须处于维护模式。更改 LXCFS 软件包或服务配置时，仍须先停止使用其资源视图的工作负载。
+
+备份时一并保存数据库、`.env`、节点密钥、`metrics-history/`、镜像仓库状态、加速卡分配记录与数据卷。卸载要求所有执行节点均处于维护模式且无活跃任务。卸载远程执行节点时，省略 `maintenance-report` 的 `--target`，再将全节点报告传给 `uninstall --maintenance-reports`。卸载会停止 Compose 并清理模块托管的主机配置，保留用户数据与已有基础设施。

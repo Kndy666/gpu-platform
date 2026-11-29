@@ -206,40 +206,57 @@ class Installer:
     def config_digest(self) -> str:
         return hashlib.sha256(json.dumps(effective_config(self.config), sort_keys=True).encode()).hexdigest()
 
-    def validate_report(self, name: str, data: dict) -> NodeReport:
+    def validate_report(self, name: str, data: dict, *, allow_active_tasks: bool = False) -> NodeReport:
         report = NodeReport.model_validate(data)
         age = (datetime.now(timezone.utc) - report.observed_at).total_seconds()
         if report.node_id != name or not -5 <= age <= 60:
             raise RuntimeError(f"A current node report is required: {name}")
         if not report.maintenance:
             raise RuntimeError(f"Node must be in maintenance mode: {name}")
-        if any(task.state in ACTIVE_STATES for task in report.tasks):
+        if not allow_active_tasks and any(task.state in ACTIVE_STATES for task in report.tasks):
             raise RuntimeError(f"Node still has active tasks: {name}")
         return report
 
-    def check_maintenance(self) -> dict[str, dict]:
-        reports = {}
+    def execution_nodes(self) -> tuple[str, ...]:
+        return tuple(name for name, host in self.config.hosts.items() if "node" in host.roles)
+
+    def check_maintenance(
+        self, targets: tuple[str, ...] | None = None, *, allow_active_tasks: bool = False,
+    ) -> dict[str, dict]:
+        roles = resolve_host(self.config, self.host).roles
+        if targets is None:
+            targets = (self.host,) if "node" in roles else ()
+        if not targets:
+            return {}
+        probe = self.state_probe
         if self.maintenance_reports is not None:
             bundle = json.loads(self.maintenance_reports.read_text())
-            expected = {name for name, host in self.config.hosts.items() if "node" in host.roles}
-            if bundle.get("configuration") != self.config_digest() or set(bundle.get("reports", {})) != expected:
-                raise RuntimeError("Maintenance reports do not match the configured cluster")
-            reports = bundle["reports"]
-        elif "control" not in self.config.hosts[self.host].roles:
-            raise RuntimeError("A worker upgrade requires fresh maintenance reports exported on the control host")
-        for name, host in self.config.hosts.items():
-            if "node" not in host.roles:
-                continue
-            data = reports[name] if self.maintenance_reports is not None else self.state_probe(name)
-            reports[name] = self.validate_report(name, data).model_dump(mode="json")
-        if "node" in self.config.hosts[self.host].roles and "control" not in self.config.hosts[self.host].roles:
-            self.validate_report(self.host, self.local_state_probe())
+            if (not isinstance(bundle, dict) or bundle.get("version") != 1
+                    or bundle.get("configuration") != self.config_digest()
+                    or not isinstance(bundle.get("reports"), dict) or set(bundle["reports"]) != set(targets)):
+                raise RuntimeError("Maintenance reports do not match the configuration and target nodes")
+            probe = bundle["reports"].__getitem__
+        elif "control" not in roles:
+            raise RuntimeError("A worker operation requires fresh maintenance reports exported on the control host")
+        reports = {
+            name: self.validate_report(name, probe(name), allow_active_tasks=allow_active_tasks).model_dump(mode="json")
+            for name in targets
+        }
+        if self.maintenance_reports is not None and self.host in targets:
+            self.validate_report(self.host, self.local_state_probe(), allow_active_tasks=allow_active_tasks)
         return reports
 
-    def export_maintenance_reports(self, path: Path) -> dict:
-        if "control" not in self.config.hosts[self.host].roles:
+    def export_maintenance_reports(
+        self, path: Path, *, target: str | None = None, allow_active_tasks: bool = False,
+    ) -> dict:
+        if "control" not in resolve_host(self.config, self.host).roles:
             raise RuntimeError("Maintenance reports must be exported on the control host")
-        reports = self.check_maintenance()
+        targets = self.execution_nodes()
+        if target is not None:
+            if target not in targets:
+                raise ValueError(f"Unknown execution node: {target}")
+            targets = (target,)
+        reports = self.check_maintenance(targets, allow_active_tasks=allow_active_tasks)
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(path.suffix + ".tmp")
         temporary.write_text(json.dumps({"version": 1, "configuration": self.config_digest(), "reports": reports}))
@@ -247,8 +264,8 @@ class Installer:
         temporary.replace(path)
         return {"path": str(path), "nodes": list(reports), "maximum_age_seconds": 60}
 
-    def upgrade(self) -> dict[str, Any]:
-        self.check_maintenance()
+    def upgrade(self, *, allow_active_tasks: bool = False) -> dict[str, Any]:
+        self.check_maintenance(allow_active_tasks=allow_active_tasks)
         plan = self.plan(machine_checks=True)
         modules = validate(self.config, self.host, loader=self.loader)
         record = self.directory / "installation.json"
@@ -257,7 +274,7 @@ class Installer:
         self.compose("config", "--quiet")
         self.prepare_images(plan, upgrade=True)
         # Refresh the admission gate after image downloads and before stopping services.
-        self.check_maintenance()
+        self.check_maintenance(allow_active_tasks=allow_active_tasks)
         self.compose("stop")
         if setup_needed:
             facts = self.facts if self.facts is not None else inspect_host()
@@ -269,7 +286,7 @@ class Installer:
         return plan
 
     def uninstall(self) -> None:
-        self.check_maintenance()
+        self.check_maintenance(self.execution_nodes())
         modules = validate(self.config, self.host, loader=self.loader)
         order = installation_order({key: item.descriptor for key, item in modules.items()})
         self.compose("down", "--remove-orphans")

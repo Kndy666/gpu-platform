@@ -55,18 +55,26 @@ def install(config: Path = typer.Option(Path("config/tenon.default.yaml"), "--co
 @app.command()
 def upgrade(config: Path = typer.Option(Path("config/tenon.default.yaml"), "--config", "-c"),
             host: str = typer.Option(..., "--host"), output: Optional[Path] = typer.Option(None, "--output"),
-            maintenance_reports: Optional[Path] = typer.Option(None, "--maintenance-reports")):
-    """Upgrade after every node enters maintenance and finishes its tasks."""
+            maintenance_reports: Optional[Path] = typer.Option(None, "--maintenance-reports"),
+            allow_active_tasks: bool = typer.Option(False, "--allow-active-tasks",
+                                                    help="Allow active tasks on a node in maintenance.")):
+    """Upgrade the selected host after checking its maintenance state."""
     instance = installer(config, host, output)
     instance.maintenance_reports = maintenance_reports
-    execute(instance.upgrade)
+    execute(lambda: instance.upgrade(allow_active_tasks=allow_active_tasks))
 
 
 @app.command("maintenance-report")
 def maintenance_report(config: Path = typer.Option(Path("config/tenon.default.yaml"), "--config", "-c"),
-                       host: str = typer.Option(..., "--host"), output: Path = typer.Option(..., "--output")):
-    """Export fresh drained-node reports on the control host for a worker upgrade."""
-    execute(lambda: installer(config, host, None).export_maintenance_reports(output))
+                       host: str = typer.Option(..., "--host"), output: Path = typer.Option(..., "--output"),
+                       target: Optional[str] = typer.Option(None, "--target",
+                                                            help="Export one execution node. Omit for all nodes."),
+                       allow_active_tasks: bool = typer.Option(False, "--allow-active-tasks",
+                                                               help="Include nodes with active tasks in maintenance.")):
+    """Export fresh maintenance reports from the control host."""
+    execute(lambda: installer(config, host, None).export_maintenance_reports(
+        output, target=target, allow_active_tasks=allow_active_tasks
+    ))
 
 
 @app.command()

@@ -1,8 +1,10 @@
 from datetime import datetime, timedelta, timezone
+import json
 from types import SimpleNamespace
 
 import pytest
 import yaml
+from typer.testing import CliRunner
 
 from tenon_contracts.config import TenonConfig
 from tenon_contracts.module import Module, ModuleDescriptor
@@ -159,7 +161,8 @@ def node_report(node_id="primary", maintenance=True, tasks=None, age=0):
 
 @pytest.mark.parametrize("report", [
     node_report(maintenance=False), node_report(tasks=[{"id": "work", "state": "running"}]),
-    node_report(tasks=[{"id": "work", "state": "queued"}]), node_report(age=120), node_report(node_id="other"),
+    node_report(tasks=[{"id": "work", "state": "queued"}]),
+    node_report(tasks=[{"id": "work", "state": "starting"}]), node_report(age=120), node_report(node_id="other"),
 ])
 def test_upgrade_rejects_busy_unmaintained_or_stale_nodes_before_side_effects(config, loader, tmp_path, report):
     calls = []
@@ -171,16 +174,20 @@ def test_upgrade_rejects_busy_unmaintained_or_stale_nodes_before_side_effects(co
     assert not instance.directory.exists()
 
 
-def test_upgrade_checks_all_nodes(config, loader, tmp_path):
-    config.hosts["secondary"] = config.hosts["primary"].model_copy(update={"roles": ["node"]})
+@pytest.mark.parametrize("roles, expected", [(["control", "node"], ["primary"]), (["control"], [])])
+def test_upgrade_checks_only_the_targets_execution_role(config, loader, tmp_path, roles, expected):
+    config = worker_configuration(config)
+    config.hosts["primary"].roles = roles
     queried = []
+
     def probe(name):
         queried.append(name)
-        return node_report(name, maintenance=name == "primary")
+        return node_report(name, maintenance=name == "primary",
+                           tasks=[] if name == "primary" else [{"id": "work", "state": "running"}])
+
     instance = Installer(config, "primary", tmp_path, loader=loader, state_probe=probe)
-    with pytest.raises(RuntimeError):
-        instance.check_maintenance()
-    assert queried == ["primary", "secondary"]
+    assert list(instance.check_maintenance()) == expected
+    assert queried == expected
 
 
 def test_installed_setup_fingerprint_survives_interpreter_restart(config, tmp_path):
@@ -280,34 +287,107 @@ def worker_configuration(config):
     return config
 
 
-def test_worker_bundle_requires_all_current_nodes_and_live_local_safety(config, loader, tmp_path):
-    import json
+def test_worker_bundle_requires_target_and_live_local_safety(config, loader, tmp_path):
     config = worker_configuration(config)
+    queried = []
+
+    def probe(name):
+        queried.append(name)
+        return node_report(name, maintenance=name == "worker",
+                           tasks=[] if name == "worker" else [{"id": "work", "state": "running"}])
+
     control = Installer(config, "primary", tmp_path / "control", loader=loader,
-                        state_probe=lambda name: node_report(name))
+                        state_probe=probe)
     report = tmp_path / "maintenance.json"
-    control.export_maintenance_reports(report)
+    assert control.export_maintenance_reports(report, target="worker")["nodes"] == ["worker"]
+    assert queried == ["worker"]
     worker = Installer(config, "worker", tmp_path / "worker", loader=loader,
                        state_probe=lambda _: pytest.fail("Workers must not probe controller-local endpoints"))
     with pytest.raises(RuntimeError):
         worker.check_maintenance()
     worker.maintenance_reports = report
     worker.local_state_probe = lambda: node_report("worker")
-    assert set(worker.check_maintenance()) == {"primary", "worker"}
+    assert set(worker.check_maintenance()) == {"worker"}
     worker.local_state_probe = lambda: node_report("worker", tasks=[{"id": "new", "state": "running"}])
     with pytest.raises(RuntimeError):
         worker.check_maintenance()
+    assert set(worker.check_maintenance(allow_active_tasks=True)) == {"worker"}
+    worker.local_state_probe = lambda: node_report("worker", maintenance=False)
+    with pytest.raises(RuntimeError):
+        worker.check_maintenance(allow_active_tasks=True)
+
+
+@pytest.mark.parametrize("mismatch", ["age", "configuration", "target", "node_id"])
+def test_active_task_override_preserves_worker_report_checks(config, loader, tmp_path, mismatch):
+    config = worker_configuration(config)
+    control = Installer(config, "primary", tmp_path / "control", loader=loader,
+                        state_probe=lambda name: node_report(name))
+    report = tmp_path / "maintenance.json"
+    control.export_maintenance_reports(report, target="primary" if mismatch == "target" else "worker")
+    bundle = json.loads(report.read_text())
+    if mismatch == "age":
+        bundle["reports"]["worker"]["observed_at"] = node_report(age=61)["observed_at"].isoformat()
+    if mismatch == "configuration":
+        bundle["configuration"] = "another-cluster"
+    if mismatch == "node_id":
+        bundle["reports"]["worker"]["node_id"] = "primary"
+    report.write_text(json.dumps(bundle))
+    worker = Installer(config, "worker", tmp_path / "worker", loader=loader)
+    worker.maintenance_reports = report
+    worker.local_state_probe = lambda: node_report("worker", tasks=[{"id": "work", "state": "running"}])
+    with pytest.raises(RuntimeError):
+        worker.check_maintenance(allow_active_tasks=True)
+
+
+def test_cli_uses_explicit_active_task_override_for_report_and_upgrade(config, loader, tmp_path, monkeypatch):
+    from tenon_installer import cli
+
+    config = worker_configuration(config)
+    calls = []
+
+    def active(name):
+        return node_report(name, tasks=[{"id": "work", "state": "running"}])
+
+    control = Installer(config, "primary", tmp_path / "control", loader=loader, state_probe=active)
+    worker = Installer(config, "worker", tmp_path / "worker", loader=loader,
+                       facts={"os": "ubuntu", "version": "24.04", "architecture": "amd64"},
+                       runner=lambda argv, **kwargs: calls.append(argv) or SimpleNamespace(returncode=0))
+    worker.local_state_probe = lambda: active("worker")
+    worker.directory.mkdir()
+    worker.record_setup(validate(config, "worker", loader=loader))
+    instances = {"primary": control, "worker": worker}
+    monkeypatch.setattr(cli, "installer", lambda config, host, output: instances[host])
+    cli_runner = CliRunner()
+    path = str(tmp_path / "maintenance.json")
+    report_args = ["maintenance-report", "--host", "primary", "--target", "worker", "--output", path]
+    upgrade_args = ["upgrade", "--host", "worker", "--maintenance-reports", path]
+    assert cli_runner.invoke(cli.app, report_args).exit_code == 1
+    result = cli_runner.invoke(cli.app, [*report_args, "--allow-active-tasks"])
+    assert result.exit_code == 0, result.output
+    assert cli_runner.invoke(cli.app, upgrade_args).exit_code == 1
+    assert not calls
+    result = cli_runner.invoke(cli.app, [*upgrade_args, "--allow-active-tasks"])
+    assert result.exit_code == 0, result.output
+    assert any(argv[-1] == "stop" for argv in calls)
+
+
+@pytest.mark.parametrize("busy_node", ["primary", "worker"])
+def test_uninstall_requires_cluster_wide_maintenance_without_active_tasks(config, loader, tmp_path, busy_node):
+    config = worker_configuration(config)
+    calls = []
+    control = Installer(config, "primary", tmp_path / "control", loader=loader,
+                        state_probe=lambda name: node_report(
+                            name, tasks=[{"id": "work", "state": "running"}] if name == busy_node else []
+                        ))
+    report = tmp_path / "maintenance.json"
+    control.export_maintenance_reports(report, allow_active_tasks=True)
+    worker = Installer(config, "worker", tmp_path / "worker", loader=loader,
+                       runner=lambda argv, **kwargs: calls.append(argv))
+    worker.maintenance_reports = report
     worker.local_state_probe = lambda: node_report("worker")
-    original = json.loads(report.read_text())
-    stale = json.loads(report.read_text())
-    stale["reports"]["primary"]["observed_at"] = (datetime.now(timezone.utc) - timedelta(seconds=90)).isoformat()
-    report.write_text(json.dumps(stale))
     with pytest.raises(RuntimeError):
-        worker.check_maintenance()
-    del original["reports"]["primary"]
-    report.write_text(json.dumps(original))
-    with pytest.raises(RuntimeError):
-        worker.check_maintenance()
+        worker.uninstall()
+    assert not calls
 
 
 def test_upgrade_rechecks_maintenance_after_image_preparation(config, loader, tmp_path):
