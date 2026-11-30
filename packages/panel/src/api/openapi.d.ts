@@ -2840,6 +2840,8 @@ export interface components {
             name?: string | null;
             /** Detail */
             detail?: string | null;
+            /** Kind */
+            kind?: ("device" | "resource" | "reservation") | null;
         };
         /** KeyRequest */
         KeyRequest: {

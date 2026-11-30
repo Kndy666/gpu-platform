@@ -153,29 +153,72 @@ def test_notification_settings_validate_and_retain_the_delivery_secret(settings)
     assert configuration.receivers["pushplus"]["token"] == ciphertext
 
 
-def test_timeline_keeps_device_rows_and_maps_task_to_its_allocated_device():
-    from datetime import timedelta
+@pytest.mark.parametrize(("device_label", "accelerator_key", "unit", "group", "quantity"), [
+    ("GPU", "gpu_compute", "percent", "gpu", 100),
+    ("NPU", "npu_count", "count", None, 2),
+])
+def test_timeline_groups_accelerator_allocations_and_host_task_resources(
+    device_label, accelerator_key, unit, group, quantity, monkeypatch,
+):
+    from datetime import datetime, timedelta
     from django.utils import timezone
     from tenon_control.core.nodes.models import SystemObservation
-    from tenon_control.services.timeline import allocation_timeline
+
+    now = timezone.make_aware(datetime(2026, 1, 15, 12))
+    monkeypatch.setattr(timezone, "now", lambda: now)
     owner = get_user_model().objects.create_user("timeline-owner")
-    node = ComputeNode.objects.create(name="main")
+    node = ComputeNode.objects.create(name="main", capabilities={"modules": [{
+        "slot": "gpu", "resources": [{"key": accelerator_key, "unit": unit}],
+        "texts": {"gpu.device_label": {"en": device_label}},
+    }]})
     SystemObservation.objects.create(node=node, name="gpu_inventory",
         data={"devices": [{"uuid": "device-0", "index": 0}, {"uuid": "device-1", "index": 1}]})
-    for key, group in [("cpu", None), ("gpu_compute", "gpu")]:
-        resource = RegisteredResource.objects.create(key=key, unit="cores" if key == "cpu" else "percent",
-            label={"en": key}, allocation_group=group)
+    for key, resource_unit, allocation_group in [
+        ("cpu", "cores", None), ("memory", "GiB", None), ("system_storage", "GiB", None),
+        (accelerator_key, unit, group),
+    ]:
+        resource = RegisteredResource.objects.create(
+            key=key, unit=resource_unit, label={"en": key}, allocation_group=allocation_group,
+        )
         NodeResource.objects.create(node=node, resource=resource, total=100)
     image = ImageArtifact.objects.create(node=node, reference="fixture:latest")
-    task = ResourceRequest.objects.create(user=owner, node=node, image=image, mode="batch",
-        resource_quantities={"cpu": 2, "gpu_compute": 50},
-        resource_allocations={"gpu": [{"gpu_compute": 50, "gpu_memory": 2}]})
-    Workspace.objects.create(request=task, started_at=timezone.now()-timedelta(hours=1),
-        allocations={"gpu": [{"device_id": "device-1", "compute_percent": 50, "memory_gib": 2}]})
-    result = allocation_timeline(owner)
-    assert {"device-0", "device-1", f"{node.pk}:cpu"} <= {row["id"] for row in result["rows"]}
-    assert f"{node.pk}:gpu_compute" not in {row["id"] for row in result["rows"]}
-    assert {row["row"] for row in result["blocks"]} == {"device-1", f"{node.pk}:cpu"}
+    request_fields = {
+        "user": owner, "node": node, "image": image,
+        "resource_quantities": {"cpu": 2, "memory": 4, "system_storage": 5, accelerator_key: quantity},
+        "resource_allocations": {"gpu": [{"gpu_compute": 50, "gpu_memory": 2}] * 2} if group else {},
+    }
+    task = ResourceRequest.objects.create(**request_fields, mode="batch", status="running")
+    allocated_devices = ["device-1", "device-outside-inventory"]
+    Workspace.objects.create(request=task, started_at=now - timedelta(hours=1), allocations={
+        "gpu": [{"device_id": device, "compute_percent": 50, "memory_gib": 2} for device in allocated_devices],
+    })
+    booking = ResourceRequest.objects.create(**request_fields, mode="interactive", status="scheduled",
+        starts_at=now + timedelta(hours=1), ends_at=now + timedelta(hours=2))
+    Workspace.objects.create(request=booking)
+
+    client = Client()
+    client.force_login(owner)
+    response = client.get("/api/v1/timeline")
+    assert response.status_code == 200
+    result = response.json()["data"]
+    resource_amounts = {f"{node.pk}:cpu": "2 cores", f"{node.pk}:memory": "4 GiB", f"{node.pk}:system_storage": "5 GiB"}
+    reservation_row = f"reservations-{node.pk}"
+    assert {row["id"]: row["kind"] for row in result["rows"]} == {
+        "device-0": "device", "device-1": "device", "device-outside-inventory": "device",
+        **dict.fromkeys(resource_amounts, "resource"), reservation_row: "reservation",
+    }
+    assert sorted(block["row"] for block in result["blocks"] if block["id"] == str(task.pk)) == sorted([
+        *allocated_devices, *resource_amounts,
+    ])
+    booking_blocks = [block for block in result["blocks"] if block["id"] == str(booking.pk)]
+    assert [block["row"] for block in booking_blocks] == [reservation_row]
+    assert set(booking_blocks[0]["amount"].split("  ")) == set(resource_amounts.values())
+    group_result, = result["groups"]
+    assert group_result["rows"] == result["rows"]
+    assert {entry["id"] for entry in group_result["entries"]} == {str(task.pk), str(booking.pk)}
+    for entry in group_result["entries"]:
+        assert entry["gpu"] == len(allocated_devices)
+        assert set(entry["amount"].split("  ")) == set(resource_amounts.values())
 
 
 def test_home_and_physical_storage_are_not_duplicate_member_quotas():

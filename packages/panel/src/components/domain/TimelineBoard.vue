@@ -4,7 +4,7 @@ import { RouterLink, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, RotateCcw } from "lucide-vue-next";
 import type { EChartsCoreOption, ECElementEvent } from "echarts/core";
-import type { TimelineData, TimelineBlock } from "@/api/endpoints";
+import type { TimelineData, TimelineBlock, TimelineRow } from "@/api/endpoints";
 import { compactNumber, formatTimeOnly, todayInZone } from "@/lib/format";
 import { useAuthStore } from "@/stores/auth";
 import { useLocaleStore } from "@/stores/locale";
@@ -87,9 +87,14 @@ function packLanes(blocks: TimelineBlock[]): { items: PackedBlock[]; laneCount: 
   return { items, laneCount: Math.max(laneEnds.length, 1) };
 }
 
-function isHostScalarRow(rowId: string): boolean {
-  const low = rowId.toLowerCase();
-  return low.includes(":cpu") || low.includes(":memory") || low.endsWith("cpu") || low.endsWith("memory");
+function isReservationRow(row: TimelineRow): boolean {
+  return row.kind ? row.kind === "reservation" : row.id.startsWith("reservations");
+}
+
+function isHostScalarRow(row: TimelineRow): boolean {
+  if (row.kind) return row.kind === "resource";
+  const low = row.id.toLowerCase();
+  return low.includes(":cpu") || low.includes(":memory") || low.includes(":system_storage") || low.endsWith("cpu") || low.endsWith("memory");
 }
 
 const layoutRows = computed<{ rows: ChartRow[]; totalHeight: number }>(() => {
@@ -126,8 +131,8 @@ const layoutRows = computed<{ rows: ChartRow[]; totalHeight: number }>(() => {
     if (isExpanded) {
       for (const detailRow of group.rows) {
         const rawBlocks = group.blocks.filter((b) => b.row === detailRow.id);
-        if (detailRow.id.startsWith("reservations") && !rawBlocks.length) continue;
-        if (!showHostRows.value && isHostScalarRow(detailRow.id)) continue;
+        if (isReservationRow(detailRow) && !rawBlocks.length) continue;
+        if (!showHostRows.value && isHostScalarRow(detailRow)) continue;
 
         const packed = packLanes(rawBlocks);
         const dLaneHeight = 28;

@@ -13,7 +13,7 @@ from tenon_control.core.requests.models import ResourceRequest
 from tenon_control.core.accounts.models import UserGroup
 from tenon_control.core.services import ACTIVE, pool_available
 from .projections import gpu_device
-from tenon_control.core.nodes.capabilities import accelerator_texts, accelerator_module
+from tenon_control.core.nodes.capabilities import accelerator_resource_keys, accelerator_texts
 from .storage import system_disks
 
 
@@ -140,7 +140,7 @@ def node_resource_groups(overview, node=None):
             if fresh
             else "offline"
         )
-        accelerator_keys = [row["key"] for row in accelerator_module(node).get("resources", [])]
+        accelerator_keys = accelerator_resource_keys(node)
         groups.append(
             {
                 "id": node.pk,

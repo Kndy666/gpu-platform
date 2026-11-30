@@ -534,6 +534,7 @@ class TimelineRow(Input):
     node_id: Annotated[int, Field(ge=1)] | None = None
     name: str | None = None
     detail: str | None = None
+    kind: Literal["device", "resource", "reservation"] | None = None
 
 
 class TimelineEntry(OpenData):

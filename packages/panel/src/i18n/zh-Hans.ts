@@ -141,7 +141,7 @@ export default {
     noDevices: "纯 CPU 节点",
     timelineTitle: "每日排期",
     clickNodeDetails: "点击节点名称可展开每张加速卡的分配详情。",
-    showHostRows: "显示 CPU 与内存行",
+    showHostRows: "显示主机资源行",
     today: "今天",
     prevDay: "前一天",
     nextDay: "后一天",

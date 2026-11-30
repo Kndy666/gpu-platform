@@ -173,11 +173,19 @@ export interface TimelineBlock {
   gpu_requests?: { compute_percent: number; memory_gib: number }[];
 }
 
+export interface TimelineRow {
+  id: string;
+  node_id: number;
+  kind?: "device" | "resource" | "reservation" | null;
+  name: string;
+  detail?: string;
+}
+
 export interface TimelineGroup {
   id: number;
   name: string;
   gpu_count: number;
-  rows: { id: string; node_id: number; name: string; detail?: string }[];
+  rows: TimelineRow[];
   blocks: TimelineBlock[];
   entries: TimelineBlock[];
   queued: {

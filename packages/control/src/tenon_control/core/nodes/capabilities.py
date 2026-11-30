@@ -1,11 +1,23 @@
-"""Presentation metadata declared by the selected accelerator module."""
+"""Resource classification and metadata for node capabilities."""
+
+from collections.abc import Collection
 
 from django.utils.translation import get_language, gettext_lazy as tr
 from tenon_contracts.texts import LocalizedText
+from tenon_control.core.nodes.models import ComputeNode
+from tenon_control.core.quotas.models import RegisteredResource
 
 
-def accelerator_module(node):
+def accelerator_module(node: ComputeNode):
     return next((module for module in node.capabilities.get("modules", []) if module["slot"] == "gpu"), {})
+
+
+def accelerator_resource_keys(node: ComputeNode) -> list[str]:
+    return [resource["key"] for resource in accelerator_module(node).get("resources", [])]
+
+
+def is_host_task_resource(key: str, definition: RegisteredResource, accelerator_keys: Collection[str]) -> bool:
+    return definition.accounting == "task" and not definition.allocation_group and key not in accelerator_keys
 
 
 def accelerator_texts(node):

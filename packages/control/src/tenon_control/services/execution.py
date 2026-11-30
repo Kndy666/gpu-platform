@@ -1,14 +1,13 @@
 """Translate registered allocation metadata into standard node handoffs."""
 
 from tenon_contracts.resources import GPURequest
+from tenon_control.core.nodes.capabilities import accelerator_resource_keys
 from tenon_control.core.quotas.accounting import definitions
 
 
 def gpu_requests(request):
     declarations = definitions(request.node)
-    slots = {module['slot']: module for module in request.node.capabilities.get('modules', [])}
-    registered = slots.get('gpu', {}).get('resources', [])
-    keys = {item['key'] for item in registered}
+    keys = set(accelerator_resource_keys(request.node))
     requests = []
     for group, allocations in request.resource_allocations.items():
         selected = {key: row.resource.allocation_field for key, row in declarations.items()

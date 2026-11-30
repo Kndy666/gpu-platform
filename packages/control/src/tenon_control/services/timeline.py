@@ -6,11 +6,13 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _, get_language
 from tenon_contracts.texts import LocalizedText
-from tenon_control.core.requests.models import ResourceRequest
+from tenon_control.core.nodes.capabilities import (
+    accelerator_module, accelerator_resource_keys, accelerator_texts, is_host_task_resource,
+)
 from tenon_control.core.nodes.models import ComputeNode, SystemObservation
 from tenon_control.core.quotas.models import NodeResource
+from tenon_control.core.requests.models import ResourceRequest
 from .projections import task_fields
-from tenon_control.core.nodes.capabilities import accelerator_module, accelerator_texts
 
 
 def device_fields(request):
@@ -39,20 +41,27 @@ def allocation_timeline(user, day=None, node=None):
     end = start + timedelta(days=1)
     now = timezone.now()
     nodes = [node] if node else list(ComputeNode.objects.order_by('pk'))
-    definitions = {item.pk: {row.resource_id: row.resource for row in NodeResource.objects.filter(node=item).select_related('resource')} for item in nodes}
     inventories = {item.node_id: item.data.get("devices", [])
                    for item in SystemObservation.objects.filter(name="gpu_inventory", node__in=nodes)}
+    host_resources = {}
     rows = []
     for item in nodes:
+        accelerator_keys = accelerator_resource_keys(item)
+        host_resources[item.pk] = {
+            row.resource_id: row.resource
+            for row in NodeResource.objects.filter(node=item).select_related("resource")
+            if is_host_task_resource(row.resource_id, row.resource, accelerator_keys)
+        }
+        device_label = accelerator_texts(item)["device_label"]
         for device in sorted(inventories.get(item.pk, []), key=lambda row: row["index"]):
-            rows.append({"id": device["uuid"], "node_id": item.pk, "name": accelerator_texts(item)["device_label"] + " " + str(device["index"]), "detail": ""})
-        for key, definition in definitions[item.pk].items():
-            if definition.accounting != "task" or definition.allocation_group:
-                continue
-            rows.append({"id": f"{item.pk}:{key}", "node_id": item.pk,
+            rows.append({"id": device["uuid"], "node_id": item.pk, "kind": "device",
+                         "name": f"{device_label} {device['index']}", "detail": ""})
+        for key, definition in host_resources[item.pk].items():
+            rows.append({"id": f"{item.pk}:{key}", "node_id": item.pk, "kind": "resource",
                          "name": LocalizedText.model_validate(definition.label).resolve(get_language() or "en"),
                          "detail": definition.unit})
-        rows.append({"id": f"reservations-{item.pk}", "node_id": item.pk, "name": _("Scheduled"), "detail": ""})
+        rows.append({"id": f"reservations-{item.pk}", "node_id": item.pk, "kind": "reservation",
+                     "name": _("Scheduled"), "detail": ""})
     waiting = ['approved', 'scheduled', 'preparing', 'queued', 'starting']
     requests = ResourceRequest.objects.select_related('workspace', 'user').filter(node__in=nodes).exclude(status='rejected').filter(
         Q(workspace__started_at__isnull=False) | Q(workspace__started_at__isnull=True, mode='interactive', status__in=waiting)
@@ -76,25 +85,25 @@ def allocation_timeline(user, day=None, node=None):
             'state': 'reserved' if booked else 'running' if not workspace.ended_at else 'finished',
             'open': not workspace.ended_at and request.mode == 'batch', **fields,
             'memory': fields['memory_gib'], 'extensions': {'resources': request.resource_quantities}}
-        amounts = [f"{amount} {definitions[request.node_id][key].unit}" for key, amount in request.resource_quantities.items()
-                   if key in definitions[request.node_id] and definitions[request.node_id][key].accounting == "task"
-                   and not definitions[request.node_id][key].allocation_group]
-        entries.append({**base, "amount": "  ".join(amounts)})
+        resources = host_resources[request.node_id]
+        amounts = {key: f"{amount} {resources[key].unit}" for key, amount in request.resource_quantities.items()
+                   if key in resources}
+        summary = {**base, "amount": "  ".join(amounts.values())}
+        entries.append(summary)
         if booked:
-            blocks.append({**base, "row": f"reservations-{request.node_id}", "amount": "  ".join(amounts)})
+            blocks.append({**summary, "row": f"reservations-{request.node_id}"})
         else:
             for index, allocation in enumerate(workspace.allocations.get("gpu", [])):
                 spec = fields["gpu_requests"][index] if index < len(fields["gpu_requests"]) else allocation
                 device = allocation.get("device_id")
                 if device and not any(row["id"] == device for row in rows):
-                    rows.append({"id": device, "node_id": request.node_id, "name": fields['device_label'], "detail": ""})
+                    rows.append({"id": device, "node_id": request.node_id, "kind": "device",
+                                 "name": fields['device_label'], "detail": ""})
                 if device:
                     blocks.append({**base, "row": device, "gpu_slot": index,
                                    "amount": f'{compact(spec.get("compute_percent", 0))}%  {compact(spec.get("memory_gib", 0))} GiB'})
-            for key, amount in request.resource_quantities.items():
-                definition = definitions[request.node_id].get(key)
-                if definition and definition.accounting == "task" and not definition.allocation_group:
-                    blocks.append({**base, "row": f"{request.node_id}:{key}", "amount": f"{amount} {definition.unit}"})
+            for key, amount in amounts.items():
+                blocks.append({**base, "row": f"{request.node_id}:{key}", "amount": amount})
     queued = []
     if start <= now < end:
         pending = ResourceRequest.objects.filter(node__in=nodes, workspace__isnull=False, workspace__started_at__isnull=True,

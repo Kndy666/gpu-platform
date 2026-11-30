@@ -141,7 +141,7 @@ export default {
     noDevices: "CPU-only node",
     timelineTitle: "Daily schedule",
     clickNodeDetails: "Click a node name to inspect per-device allocations.",
-    showHostRows: "Show CPU & memory rows",
+    showHostRows: "Show host resource rows",
     today: "Today",
     prevDay: "Previous day",
     nextDay: "Next day",
