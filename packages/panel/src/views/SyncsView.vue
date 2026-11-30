@@ -179,35 +179,44 @@ useAutoRefresh(
       :title="t('syncs.noSyncAvailable')"
     />
 
-    <div v-else class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div
+      v-else
+      class="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr))]"
+    >
       <!-- Image sync form -->
-      <form v-if="canSyncImages" class="card space-y-4 p-5" @submit.prevent="submitImageSync">
+      <form
+        v-if="canSyncImages"
+        class="card @container space-y-4 p-5"
+        @submit.prevent="submitImageSync"
+      >
         <div class="flex items-center gap-1.5">
           <h2>{{ t("syncs.imageSyncTitle") }}</h2>
           <HelpTip :text="t('syncs.imageSyncHint')" :label="t('syncs.imageSyncTitle')" />
         </div>
 
-        <div>
-          <label for="sync-img" class="mb-1 block text-sm font-medium text-ink">{{ t("syncs.selectImage") }}</label>
-          <select id="sync-img" v-model="selectedImageId" required class="field-input">
-            <option v-for="img in syncImages" :key="img.id" :value="img.id">
-              {{ img.name }} ({{ img.architecture }})
-            </option>
-          </select>
-        </div>
+        <div class="grid grid-cols-1 gap-4 @2xl:grid-cols-3">
+          <div>
+            <label for="sync-img" class="mb-1 block text-sm font-medium text-ink">{{ t("syncs.selectImage") }}</label>
+            <select id="sync-img" v-model="selectedImageId" required class="field-input">
+              <option v-for="img in syncImages" :key="img.id" :value="img.id">
+                {{ img.name }} ({{ img.architecture }})
+              </option>
+            </select>
+          </div>
 
-        <div>
-          <label for="sync-img-target" class="mb-1 block text-sm font-medium text-ink">{{ t("syncs.targetServer") }}</label>
-          <select id="sync-img-target" v-model.number="imageTargetId" required class="field-input">
-            <option v-for="node in validImageTargets" :key="node.id" :value="node.id">
-              {{ node.name }} ({{ node.architecture }})
-            </option>
-          </select>
-        </div>
+          <div>
+            <label for="sync-img-target" class="mb-1 block text-sm font-medium text-ink">{{ t("syncs.targetServer") }}</label>
+            <select id="sync-img-target" v-model.number="imageTargetId" required class="field-input">
+              <option v-for="node in validImageTargets" :key="node.id" :value="node.id">
+                {{ node.name }} ({{ node.architecture }})
+              </option>
+            </select>
+          </div>
 
-        <div>
-          <label for="sync-img-bw" class="mb-1 block text-sm font-medium text-ink">{{ t("syncs.bandwidth") }}</label>
-          <input id="sync-img-bw" v-model="imageBandwidth" type="number" min="1" step="1" class="field-input tabular-nums" />
+          <div>
+            <label for="sync-img-bw" class="mb-1 block text-sm font-medium text-ink">{{ t("syncs.bandwidth") }}</label>
+            <input id="sync-img-bw" v-model="imageBandwidth" type="number" min="1" step="1" class="field-input tabular-nums" />
+          </div>
         </div>
 
         <button type="submit" class="btn btn-primary" :disabled="imageSubmitting || !validImageTargets.length">
@@ -216,35 +225,40 @@ useAutoRefresh(
       </form>
 
       <!-- Dataset sync form (admin) -->
-      <form v-if="canSyncDatasets" class="card space-y-4 p-5" @submit.prevent="submitDatasetSync">
+      <form
+        v-if="canSyncDatasets"
+        class="card @container space-y-4 p-5"
+        @submit.prevent="submitDatasetSync"
+      >
         <div class="flex items-center gap-1.5">
           <h2>{{ t("syncs.datasetSyncTitle") }}</h2>
           <HelpTip :text="t('syncs.datasetSyncHint')" :label="t('syncs.datasetSyncTitle')" />
         </div>
 
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
           <div>
             <label for="sync-ds-src" class="mb-1 block text-sm font-medium text-ink">{{ t("syncs.sourceServer") }}</label>
             <select id="sync-ds-src" v-model.number="dsSourceId" required class="field-input">
               <option v-for="node in syncNodes" :key="node.id" :value="node.id">{{ node.name }}</option>
             </select>
           </div>
+
           <div>
             <label for="sync-ds-dst" class="mb-1 block text-sm font-medium text-ink">{{ t("syncs.targetServer") }}</label>
             <select id="sync-ds-dst" v-model.number="dsTargetId" required class="field-input">
               <option v-for="node in validDatasetTargets" :key="node.id" :value="node.id">{{ node.name }}</option>
             </select>
           </div>
-        </div>
 
-        <div>
-          <label for="sync-ds-paths" class="mb-1 block text-sm font-medium text-ink">{{ t("syncs.datasetPaths") }}</label>
-          <input id="sync-ds-paths" v-model="dsPaths" type="text" class="field-input font-mono text-sm" />
-        </div>
+          <div>
+            <label for="sync-ds-paths" class="mb-1 block text-sm font-medium text-ink">{{ t("syncs.datasetPaths") }}</label>
+            <input id="sync-ds-paths" v-model="dsPaths" type="text" class="field-input font-mono text-sm" />
+          </div>
 
-        <div>
-          <label for="sync-ds-bw" class="mb-1 block text-sm font-medium text-ink">{{ t("syncs.bandwidth") }}</label>
-          <input id="sync-ds-bw" v-model="dsBandwidth" type="number" min="1" step="1" class="field-input tabular-nums" />
+          <div>
+            <label for="sync-ds-bw" class="mb-1 block text-sm font-medium text-ink">{{ t("syncs.bandwidth") }}</label>
+            <input id="sync-ds-bw" v-model="dsBandwidth" type="number" min="1" step="1" class="field-input tabular-nums" />
+          </div>
         </div>
 
         <button type="submit" class="btn btn-primary" :disabled="dsSubmitting || !validDatasetTargets.length">
