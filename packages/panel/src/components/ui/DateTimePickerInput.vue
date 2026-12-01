@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 import { CalendarClock, ChevronLeft, ChevronRight, X } from "lucide-vue-next";
 import { useLocaleStore } from "@/stores/locale";
 import { useAuthStore } from "@/stores/auth";
-import { todayInZone } from "@/lib/format";
+import { formatCalendarDate, formatCalendarMonth, todayInZone } from "@/lib/format";
 
 const props = withDefaults(
   defineProps<{
@@ -69,24 +69,19 @@ const formattedDisplay = computed(() => {
   const parts = currentParts.value;
   const parsed = parseIsoDate(parts.date);
   if (!parsed) return "";
-  const mm = String(parsed.month).padStart(2, "0");
-  const dd = String(parsed.day).padStart(2, "0");
+  const dateLabel = formatCalendarDate(parsed.year, parsed.month, parsed.day, locale.current);
   const hh = String(parts.hour).padStart(2, "0");
   const min = String(parts.minute).padStart(2, "0");
-  return isZh.value
-    ? `${parsed.year}年${mm}月${dd}日 ${hh}:${min}`
-    : `${parsed.year}-${mm}-${dd} ${hh}:${min}`;
+  return isZh.value ? `${dateLabel} ${hh}:${min}` : `${dateLabel}, ${hh}:${min}`;
 });
 
 const placeholderText = computed(() =>
-  isZh.value ? "年 / 月 / 日  时:分" : "YYYY-MM-DD HH:mm",
+  isZh.value ? "年 / 月 / 日  时:分" : "Select date & time",
 );
 
-const monthHeading = computed(() => {
-  if (isZh.value) return `${viewYear.value}年 ${viewMonth.value}月`;
-  const d = new Date(Date.UTC(viewYear.value, viewMonth.value - 1, 1));
-  return new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(d);
-});
+const monthHeading = computed(() =>
+  formatCalendarMonth(viewYear.value, viewMonth.value, locale.current),
+);
 
 const weekdays = computed(() =>
   isZh.value ? ["一", "二", "三", "四", "五", "六", "日"] : ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],

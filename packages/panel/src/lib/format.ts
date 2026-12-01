@@ -142,6 +142,36 @@ export function formatShortDateTime(
   return formatter.format(date);
 }
 
+export function formatCalendarDate(
+  year: number,
+  month: number,
+  day: number,
+  locale = "en",
+): string {
+  if (locale === "zh-hans") {
+    return `${year}年${String(month).padStart(2, "0")}月${String(day).padStart(2, "0")}日`;
+  }
+  const formatter = getDateTimeFormatter("cal-date:en-US", "en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  return formatter.format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+export function formatCalendarMonth(year: number, month: number, locale = "en"): string {
+  if (locale === "zh-hans") {
+    return `${year}年 ${month}月`;
+  }
+  const formatter = getDateTimeFormatter("cal-month:en-US", "en-US", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  return formatter.format(new Date(Date.UTC(year, month - 1, 1)));
+}
+
 export function formatTimeOnly(
   value: string | number | Date | null | undefined,
   locale = "en",

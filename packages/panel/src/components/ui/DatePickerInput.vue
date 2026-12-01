@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 import { Calendar, ChevronLeft, ChevronRight, X } from "lucide-vue-next";
 import { useLocaleStore } from "@/stores/locale";
 import { useAuthStore } from "@/stores/auth";
-import { todayInZone } from "@/lib/format";
+import { formatCalendarDate, formatCalendarMonth, todayInZone } from "@/lib/format";
 
 const props = withDefaults(
   defineProps<{
@@ -61,21 +61,17 @@ const isZh = computed(() => locale.current === "zh-hans");
 const formattedDisplay = computed(() => {
   const parsed = parseIsoDate(props.modelValue);
   if (!parsed) return "";
-  const mm = String(parsed.month).padStart(2, "0");
-  const dd = String(parsed.day).padStart(2, "0");
-  return isZh.value ? `${parsed.year}年${mm}月${dd}日` : `${parsed.year}-${mm}-${dd}`;
+  return formatCalendarDate(parsed.year, parsed.month, parsed.day, locale.current);
 });
 
 const effectivePlaceholder = computed(() => {
   if (props.placeholder) return props.placeholder;
-  return isZh.value ? "年 / 月 / 日" : "YYYY-MM-DD";
+  return isZh.value ? "年 / 月 / 日" : "Select date";
 });
 
-const monthHeading = computed(() => {
-  if (isZh.value) return `${viewYear.value}年 ${viewMonth.value}月`;
-  const d = new Date(Date.UTC(viewYear.value, viewMonth.value - 1, 1));
-  return new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(d);
-});
+const monthHeading = computed(() =>
+  formatCalendarMonth(viewYear.value, viewMonth.value, locale.current),
+);
 
 const weekdays = computed(() =>
   isZh.value ? ["一", "二", "三", "四", "五", "六", "日"] : ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
