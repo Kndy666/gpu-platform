@@ -181,12 +181,13 @@ useAutoRefresh(
 
     <div
       v-else
-      class="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr))]"
+      class="grid grid-cols-1 gap-6"
+      :class="canSyncImages && canSyncDatasets ? 'lg:grid-cols-2' : ''"
     >
       <!-- Image sync form -->
       <form
         v-if="canSyncImages"
-        class="card @container space-y-4 p-5"
+        class="card flex flex-col gap-4 p-5"
         @submit.prevent="submitImageSync"
       >
         <div class="flex items-center gap-1.5">
@@ -194,7 +195,10 @@ useAutoRefresh(
           <HelpTip :text="t('syncs.imageSyncHint')" :label="t('syncs.imageSyncTitle')" />
         </div>
 
-        <div class="grid grid-cols-1 gap-4 @2xl:grid-cols-3">
+        <div
+          class="grid grid-cols-1 gap-4"
+          :class="!canSyncDatasets ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)]' : ''"
+        >
           <div>
             <label for="sync-img" class="mb-1 block text-sm font-medium text-ink">{{ t("syncs.selectImage") }}</label>
             <select id="sync-img" v-model="selectedImageId" required class="field-input">
@@ -219,15 +223,17 @@ useAutoRefresh(
           </div>
         </div>
 
-        <button type="submit" class="btn btn-primary" :disabled="imageSubmitting || !validImageTargets.length">
-          {{ imageSubmitting ? t("app.saving") : t("syncs.startImageSync") }}
-        </button>
+        <div class="mt-auto pt-1">
+          <button type="submit" class="btn btn-primary" :disabled="imageSubmitting || !validImageTargets.length">
+            {{ imageSubmitting ? t("app.saving") : t("syncs.startImageSync") }}
+          </button>
+        </div>
       </form>
 
       <!-- Dataset sync form (admin) -->
       <form
         v-if="canSyncDatasets"
-        class="card @container space-y-4 p-5"
+        class="card flex flex-col gap-4 p-5"
         @submit.prevent="submitDatasetSync"
       >
         <div class="flex items-center gap-1.5">
@@ -235,19 +241,23 @@ useAutoRefresh(
           <HelpTip :text="t('syncs.datasetSyncHint')" :label="t('syncs.datasetSyncTitle')" />
         </div>
 
-        <div class="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
-          <div>
-            <label for="sync-ds-src" class="mb-1 block text-sm font-medium text-ink">{{ t("syncs.sourceServer") }}</label>
-            <select id="sync-ds-src" v-model.number="dsSourceId" required class="field-input">
-              <option v-for="node in syncNodes" :key="node.id" :value="node.id">{{ node.name }}</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="sync-ds-dst" class="mb-1 block text-sm font-medium text-ink">{{ t("syncs.targetServer") }}</label>
-            <select id="sync-ds-dst" v-model.number="dsTargetId" required class="field-input">
-              <option v-for="node in validDatasetTargets" :key="node.id" :value="node.id">{{ node.name }}</option>
-            </select>
+        <div
+          class="grid grid-cols-1 gap-4"
+          :class="!canSyncImages ? 'md:grid-cols-2' : ''"
+        >
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2" :class="!canSyncImages ? 'md:col-span-2' : ''">
+            <div>
+              <label for="sync-ds-src" class="mb-1 block text-sm font-medium text-ink">{{ t("syncs.sourceServer") }}</label>
+              <select id="sync-ds-src" v-model.number="dsSourceId" required class="field-input">
+                <option v-for="node in syncNodes" :key="node.id" :value="node.id">{{ node.name }}</option>
+              </select>
+            </div>
+            <div>
+              <label for="sync-ds-dst" class="mb-1 block text-sm font-medium text-ink">{{ t("syncs.targetServer") }}</label>
+              <select id="sync-ds-dst" v-model.number="dsTargetId" required class="field-input">
+                <option v-for="node in validDatasetTargets" :key="node.id" :value="node.id">{{ node.name }}</option>
+              </select>
+            </div>
           </div>
 
           <div>
@@ -261,9 +271,11 @@ useAutoRefresh(
           </div>
         </div>
 
-        <button type="submit" class="btn btn-primary" :disabled="dsSubmitting || !validDatasetTargets.length">
-          {{ dsSubmitting ? t("app.saving") : t("syncs.startDatasetSync") }}
-        </button>
+        <div class="mt-auto pt-1">
+          <button type="submit" class="btn btn-primary" :disabled="dsSubmitting || !validDatasetTargets.length">
+            {{ dsSubmitting ? t("app.saving") : t("syncs.startDatasetSync") }}
+          </button>
+        </div>
       </form>
     </div>
 
