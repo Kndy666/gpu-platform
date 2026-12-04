@@ -16,6 +16,9 @@ HEADER = "# Managed by tenon runtime module\n"
 
 def workspace_spec(default, gpu_hook=None):
     spec = deepcopy(default)
+    # containerd keeps base-spec rlimits, and `ctr oci spec` sets RLIMIT_NOFILE to 1024:1024.
+    # Drop them so workspaces inherit the k3s service limits like other pods.
+    spec.get("process", {}).pop("rlimits", None)
     spec["mounts"] += [
         {
             "destination": "/run/tenon-proc",
