@@ -28,8 +28,10 @@ class TransportContract:
         assert b"".join(transport.receive_stream(endpoint, stream_id)) == data
 
     def test_port_connection(self, transport, endpoint, echo_port, connect_echo):
-        with transport.open_port(endpoint, echo_port) as address:
-            assert connect_echo(address, b"\x00\xff\x01") == b"\x00\xff\x01"
+        with transport.open_port(endpoint, echo_port) as forward:
+            assert connect_echo(forward, b"\x00\xff\x01") == b"\x00\xff\x01"
+            assert forward.ready
+        assert not forward.ready
 
 
 class EntryContract:

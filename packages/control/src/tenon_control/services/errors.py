@@ -5,7 +5,63 @@ from django.utils.translation import gettext as _, get_language
 from tenon_contracts.texts import LocalizedText
 
 
+NODE_ERRORS = {
+    "command.invalid": LocalizedText(
+        en="The operation request contains invalid parameters.", zh_hans="操作请求包含无效参数。",
+    ),
+    "command.failed": LocalizedText(
+        en="The node could not complete this operation. Check the execution logs for details.",
+        zh_hans="节点未能完成此操作，请查看执行日志了解详情。",
+    ),
+    "operation.pending": LocalizedText(
+        en="The operation is still in progress. Check back shortly.",
+        zh_hans="操作正在进行中，请稍后查看。",
+    ),
+    "task.unavailable": LocalizedText(
+        en="The requested task is unavailable.", zh_hans="所请求的任务不可用。",
+    ),
+    "task.conflict": LocalizedText(
+        en="A task with this ID already exists with a different configuration.",
+        zh_hans="该任务已存在，且配置与本次请求不一致。",
+    ),
+    "task.wrong_node": LocalizedText(
+        en="This task belongs to another node.", zh_hans="此任务属于其他节点。",
+    ),
+    "image.unavailable": LocalizedText(
+        en="This image is unavailable. Choose another image from the catalog.",
+        zh_hans="此镜像不可用，请从目录中选择其他镜像。",
+    ),
+    "image.wrong_node": LocalizedText(
+        en="This image belongs to another node.", zh_hans="此镜像属于其他节点。",
+    ),
+    "image.architecture_mismatch": LocalizedText(
+        en="This image cannot run on the target node's CPU architecture.",
+        zh_hans="此镜像与目标节点的 CPU 架构不兼容。",
+    ),
+    "build.conflict": LocalizedText(
+        en="A build with this ID already exists with a different configuration.",
+        zh_hans="该构建已存在，且配置与本次请求不一致。",
+    ),
+    "peer.unavailable": LocalizedText(
+        en="Direct SSH between dev environments is unavailable.",
+        zh_hans="开发环境间的直连 SSH 暂不可用。",
+    ),
+    "datasets.not_directory": LocalizedText(
+        en="The requested dataset item is a file.", zh_hans="所请求的数据集条目是文件。",
+    ),
+    "datasets.item_unavailable": LocalizedText(
+        en="The requested dataset item is unavailable.", zh_hans="所请求的数据集条目不可用。",
+    ),
+    "datasets.source_changed": LocalizedText(
+        en="The source dataset file changed during sync. Retry the sync.",
+        zh_hans="源数据集文件在同步过程中发生了变化，请重新同步。",
+    ),
+}
+
+
 def message(code, node=None, parameters=None):
+    if code in NODE_ERRORS:
+        return NODE_ERRORS[code].resolve(get_language() or "en")
     known = {
         "feature_disabled": _("This server does not offer this feature. Choose a server that supports it."),
         "node_unavailable": _("This server is unavailable. Select another server or try again later."),

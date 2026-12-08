@@ -15,6 +15,7 @@ from threading import BoundedSemaphore, Event, RLock, Thread
 from time import monotonic, sleep
 from uuid import UUID, uuid4
 
+from tenon_contracts.module import SlotError
 from tenon_contracts.peer_ssh import LEASE_SECONDS, PeerKeys, PeerLease, PeerRequest, PeerTicket, disconnect, relay
 
 logger = logging.getLogger(__name__)
@@ -302,19 +303,25 @@ class PeerBroker:
 
     def claim(self, request):
         with self.lock:
-            entry = self.pending[request.session]
-            if entry.claimed or entry.request != request or entry.deadline <= monotonic():
-                raise ValueError("peer.invalid_session")
-            self.valid(str(request.source))
+            entry = self.pending.get(request.session)
+            if entry is None or entry.claimed or entry.request != request or entry.deadline <= monotonic():
+                raise SlotError("peer.unavailable")
+            try:
+                self.valid(str(request.source))
+            except PermissionError:
+                raise SlotError("peer.unavailable") from None
             entry.claimed = True
             entry.deadline = monotonic() + HANDSHAKE
             return self.ticket(str(request.source), request.session)
 
     def approve(self, target, owner):
         with self.lock:
-            lease = self.valid(target).lease
+            try:
+                lease = self.valid(target).lease
+            except PermissionError:
+                raise SlotError("peer.unavailable") from None
             if not lease or lease.owner != owner or len(self.tickets) >= 64:
-                raise PermissionError("peer.forbidden")
+                raise SlotError("peer.unavailable")
             return self.ticket(target)
 
     def reject(self, session):

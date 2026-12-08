@@ -7,7 +7,7 @@ name = "tenon-node"
 version = "0.4.0"
 description = "Tenon execution node"
 requires-python = ">=3.10"
-dependencies = ["tenon-contracts", "PyYAML>=6"]
+dependencies = ["tenon-contracts", "PyYAML>=6", "typing-extensions>=4.6"]
 
 [project.scripts]
 tenon-node = "tenon_node.daemon:main"

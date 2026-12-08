@@ -747,14 +747,16 @@ name = "tenon-node"
 version = "0.4.0"
 source = { editable = "packages/node" }
 dependencies = [
-    { name = "tenon-contracts" },
     { name = "pyyaml" },
+    { name = "tenon-contracts" },
+    { name = "typing-extensions" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "tenon-contracts", editable = "packages/contracts" },
     { name = "pyyaml", specifier = ">=6" },
+    { name = "tenon-contracts", editable = "packages/contracts" },
+    { name = "typing-extensions", specifier = ">=4.6" },
 ]
 
 [[package]]

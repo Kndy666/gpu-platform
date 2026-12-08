@@ -11,6 +11,7 @@ from tenon_contracts.base import Contract
 from tenon_contracts.handoffs import LoginAddress
 from tenon_contracts.module import ModuleDescriptor
 from tenon_contracts.slots.entry import Entry
+from tenon_contracts.slots.transport import PortForward
 
 
 class Options(Contract):
@@ -23,7 +24,7 @@ class Options(Contract):
 class Forwarder(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
-    target: tuple[str, int]
+    forward: PortForward
 
     def __init__(self, *args, **kwargs):
         self.connections: set[socket.socket] = set()
@@ -54,22 +55,36 @@ class Handler(socketserver.BaseRequestHandler):
 
     def handle(self):
         server = cast(Forwarder, self.server)
-        with socket.create_connection(server.target, timeout=10) as upstream:
-            upstream.settimeout(None)
-            with selectors.DefaultSelector() as selector:
-                selector.register(self.request, selectors.EVENT_READ, upstream)
-                selector.register(upstream, selectors.EVENT_READ, self.request)
-                while selector.get_map() and not server.stopping.is_set():
-                    for key, _ in selector.select(timeout=0.2):
-                        try:
-                            data = cast(socket.socket, key.fileobj).recv(65536)
-                            if data:
-                                key.data.sendall(data)
-                            else:
-                                selector.unregister(key.fileobj)
-                                key.data.shutdown(socket.SHUT_WR)
-                        except OSError:
-                            return
+        if server.stopping.is_set():
+            return
+        try:
+            upstream = server.forward.connect(timeout=10)
+        except OSError:
+            return
+        with upstream:
+            with server.connection_lock:
+                if server.stopping.is_set():
+                    return
+                server.connections.add(upstream)
+            try:
+                upstream.settimeout(None)
+                with selectors.DefaultSelector() as selector:
+                    selector.register(self.request, selectors.EVENT_READ, upstream)
+                    selector.register(upstream, selectors.EVENT_READ, self.request)
+                    while selector.get_map() and not server.stopping.is_set():
+                        for key, _ in selector.select(timeout=0.2):
+                            try:
+                                data = cast(socket.socket, key.fileobj).recv(65536)
+                                if data:
+                                    key.data.sendall(data)
+                                else:
+                                    selector.unregister(key.fileobj)
+                                    key.data.shutdown(socket.SHUT_WR)
+                            except OSError:
+                                return
+            finally:
+                with server.connection_lock:
+                    server.connections.discard(upstream)
 
 
 class Module(Entry):
@@ -84,22 +99,20 @@ class Module(Entry):
         self.listeners = {}
         self.lock = threading.RLock()
 
-    def open(self, task_id, username, connection, public_port):
+    def open(self, task_id, username, forward, public_port):
         if public_port is None or not 1 <= public_port <= 65535:
             raise ValueError("entry.public_port_required")
-        target = (connection.host, connection.port)
         with self.lock:
             current = self.listeners.get(task_id)
-            if (
-                current
-                and current[0].target == target
-                and current[1].port == public_port
-                and current[1].username == username
-            ):
-                return current[1]
+            if current and current[1].port == public_port:
+                listener, address, thread = current
+                listener.forward = forward
+                address = address.model_copy(update={"username": username})
+                self.listeners[task_id] = (listener, address, thread)
+                return address
             self.close(task_id)
             listener = Forwarder((self.context.options.get("bind_host", "0.0.0.0"), public_port), Handler)
-            listener.target = target
+            listener.forward = forward
             address = LoginAddress(
                 host=self.context.options.get("public_host", "localhost"),
                 port=public_port,

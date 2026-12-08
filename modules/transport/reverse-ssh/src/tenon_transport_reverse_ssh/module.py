@@ -3,16 +3,13 @@
 import json
 import os
 import shlex
-import socket
 import subprocess
-import time
 import threading
 from contextlib import contextmanager
 from pathlib import Path
 from pydantic import Field
 
 from tenon_contracts.base import Contract
-from tenon_contracts.handoffs import PortConnection
 from tenon_contracts.messages import (
     Command,
     Operation,
@@ -23,6 +20,7 @@ from tenon_contracts.messages import (
 from tenon_contracts.module import ModuleDescriptor
 from tenon_contracts.slots.transport import Transport
 
+from .forward import SSHForward
 from .proxy import Proxy
 
 # The peer requires only the host Python standard library. The node service owns
@@ -84,9 +82,10 @@ class Module(Transport):
         parameters=Options.model_json_schema(),
     )
 
-    def __init__(self, context, popen=subprocess.Popen):
+    def __init__(self, context, popen=subprocess.Popen, run=subprocess.run):
         super().__init__(context)
         self.popen = popen
+        self.run = run
         proxy_path = context.options.get("proxy_socket") or os.environ.get("TENON_TRANSPORT_PROXY")
         self.proxy = Proxy(proxy_path, context.node_id) if proxy_path else None
 
@@ -119,6 +118,7 @@ class Module(Transport):
         identity = Path(options["identity"])
         if not identity.is_absolute():
             identity = directory / identity
+        sharing = []
         if multiplex:
             control = self.context.state_directory / "ssh-control"
             control.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -127,9 +127,6 @@ class Module(Transport):
                 "-o", "ControlPersist=60",
                 "-o", "ControlPath=" + str(control / "%C"),
             ]
-        else:
-            # A persistent master keeps its forwards after the requesting client exits.
-            sharing = ["-S", "none", "-o", "ControlMaster=no"]
         return [
             "ssh",
             "-T",
@@ -249,41 +246,26 @@ class Module(Transport):
             raise RuntimeError("transport.login_routes_require_links_process")
         if not 1 <= port <= 65535:
             raise ValueError("invalid_port")
-        with socket.socket() as listener:
-            listener.bind(("127.0.0.1", 0))
-            local_port = listener.getsockname()[1]
         args = self.arguments(endpoint, multiplex=False)
-        process = self.popen(
-            [
-                *args[:-1],
-                "-N",
-                "-o",
-                "ExitOnForwardFailure=yes",
-                "-L",
-                f"127.0.0.1:{local_port}:127.0.0.1:{port}",
-                args[-1],
-            ],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        base, destination = args[:-1], args[-1]
+
+        def launch(control):
+            return self.popen(
+                [*base, "-S", str(control), "-o", "ControlMaster=yes", "-o", "ControlPersist=no",
+                 "-N", "-o", "StreamLocalBindMask=0177", destination],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+
+        def register(control, path):
+            self.run(
+                [*base, "-S", str(control), "-o", "ControlMaster=no", "-O", "forward",
+                 "-L", f"{path}:127.0.0.1:{port}", destination],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                timeout=2, check=True,
+            )
+
+        forward = SSHForward(self.context.node_id, port, launch, register)
         try:
-            deadline = time.monotonic() + 10
-            while time.monotonic() < deadline:
-                if process.poll() is not None:
-                    raise ConnectionError("transport.forward_failed")
-                try:
-                    with socket.create_connection(("127.0.0.1", local_port), timeout=0.2):
-                        break
-                except OSError:
-                    time.sleep(0.05)
-            else:
-                raise TimeoutError("transport.forward_timeout")
-            yield PortConnection(host="127.0.0.1", port=local_port)
+            yield forward
         finally:
-            process.terminate()
-            try:
-                process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
+            forward.close()

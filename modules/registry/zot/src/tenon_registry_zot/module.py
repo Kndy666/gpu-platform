@@ -17,7 +17,7 @@ from threading import Lock
 import requests
 
 from tenon_contracts.handoffs import Image, Snapshot
-from tenon_contracts.module import ModuleDescriptor
+from tenon_contracts.module import ModuleDescriptor, SlotError
 from tenon_contracts.resources import ResourceDefinition, ResourceUsage
 from tenon_contracts.slots.registry import Registry
 from tenon_contracts.texts import LocalizedText
@@ -30,14 +30,42 @@ OCI_MANIFEST = "application/vnd.oci.image.manifest.v1+json"
 OCI_INDEX = "application/vnd.oci.image.index.v1+json"
 
 
+def archive_json(data):
+    try:
+        document = json.loads(data)
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise SlotError("image.archive_invalid") from exc
+    if not isinstance(document, dict):
+        raise SlotError("image.archive_invalid")
+    return document
+
+
+@contextmanager
+def image_archive(path):
+    try:
+        with tarfile.open(path) as archive:
+            yield archive
+    except tarfile.TarError as exc:
+        raise SlotError("image.archive_invalid") from exc
+
+
+def image_descriptor(value):
+    if (not isinstance(value, dict) or not isinstance(value.get("digest"), str)
+            or type(value.get("size")) is not int or value["size"] < 0):
+        raise SlotError("image.archive_invalid")
+    return value
+
+
 def image_blobs(manifest):
     # A scratch build can encode its empty layer collection as JSON null.
+    if "layers" not in manifest:
+        raise SlotError("image.archive_invalid")
     layers = manifest["layers"]
     if layers is None:
         layers = []
     if not isinstance(layers, list):
-        raise ValueError("registry.invalid_manifest")
-    return [manifest["config"], *layers]
+        raise SlotError("image.archive_invalid")
+    return [image_descriptor(blob) for blob in [manifest.get("config"), *layers]]
 
 
 class Module(Registry):
@@ -50,6 +78,20 @@ class Module(Registry):
         side="node",
         provides={"image": {"oci-registry"}},
         accepts={"snapshot": {"oci-archive"}, "build_result": {"oci-archive"}},
+        texts={
+            "image.archive_invalid": LocalizedText(
+                en="The image archive is invalid or failed integrity verification.",
+                zh_hans="镜像归档无效或未通过完整性校验。",
+            ),
+            "image.changed": LocalizedText(
+                en="An image used by this build has changed. Select the image again.",
+                zh_hans="此构建使用的镜像已变更，请重新选择镜像。",
+            ),
+            "image.storage_unavailable": LocalizedText(
+                en="The node registry does not have enough free storage for this image.",
+                zh_hans="节点镜像仓库可用空间不足，无法保存此镜像。",
+            ),
+        },
         resources=[
             ResourceDefinition(
                 key="image_storage", unit="GiB", requestable=False, accounting="image",
@@ -139,9 +181,12 @@ class Module(Registry):
         return image.metadata.get("repository", self.repo(image.owner))
 
     def get(self, image_id, owner):
-        image = Image.model_validate_json(self.path(image_id).read_text())
+        try:
+            image = Image.model_validate_json(self.path(image_id).read_text())
+        except FileNotFoundError:
+            raise SlotError("image.unavailable") from None
         if image.owner != owner:
-            raise PermissionError("registry.owner_mismatch")
+            raise SlotError("image.unavailable")
         identity = self.accounts.reader("image:" + image_id, [self.image_repo(image)])
         ca = Path(self.verify) if isinstance(self.verify, str) else None
         return image.model_copy(
@@ -162,9 +207,9 @@ class Module(Registry):
         for reference in references:
             image = self.get(reference.id, reference.owner)
             if image.node_id != self.context.node_id or reference.node_id != self.context.node_id:
-                raise PermissionError("registry.node_mismatch")
+                raise SlotError("image.wrong_node")
             if reference.digest and image.digest != reference.digest:
-                raise ValueError("registry.image_changed")
+                raise SlotError("image.changed")
             images.append(image)
         if not images:
             return []
@@ -174,7 +219,7 @@ class Module(Registry):
         key = hashlib.sha256(build_id.encode()).hexdigest()
         path = grants / key
         if path.exists() and path.read_text() != owner:
-            raise PermissionError("registry.build_owner_mismatch")
+            raise SlotError("image.unavailable")
         path.write_text(owner)
         path.chmod(0o600)
         identity = self.accounts.reader("build:" + owner + ":" + build_id,
@@ -201,7 +246,7 @@ class Module(Registry):
 
     def store(self, source, owner, image_id):
         if source.owner != owner or source.node_id != self.context.node_id:
-            raise PermissionError("registry.source_owner_mismatch")
+            raise SlotError("image.unavailable")
         if source.form != "oci-archive":
             raise ValueError("registry.unsupported_source_form")
         location = source.location if isinstance(source, Snapshot) else source.reference
@@ -310,8 +355,8 @@ class Module(Registry):
     def digest(value):
         import re
 
-        if not re.fullmatch(r"sha256:[a-f0-9]{64}", value):
-            raise ValueError("registry.invalid_digest")
+        if not isinstance(value, str) or not re.fullmatch(r"sha256:[a-f0-9]{64}", value):
+            raise SlotError("image.archive_invalid")
         return value.split(":")[1]
 
     def import_image(self, image_id, owner, architecture, chunks):
@@ -324,7 +369,7 @@ class Module(Registry):
         if architecture not in {"amd64", "arm64"}:
             raise ValueError("registry.invalid_architecture")
         if architecture != self.context.options.get("architecture", architecture):
-            raise ValueError("registry.architecture_mismatch")
+            raise SlotError("image.architecture_mismatch")
         if self.path(image_id).exists():
             return self.get(image_id, owner)
         self.credentials(owner)
@@ -339,9 +384,9 @@ class Module(Registry):
                     for chunk in chunks:
                         remaining -= len(chunk)
                         if remaining < 0:
-                            raise OSError("registry.archive_capacity_unavailable")
+                            raise SlotError("image.storage_unavailable")
                         stream.write(chunk)
-            with tarfile.open(archive_path) as archive:
+            with image_archive(archive_path) as archive:
                 members = {}
                 for member in archive:
                     path = Path(member.name)
@@ -352,48 +397,52 @@ class Module(Registry):
                         or member.islnk()
                         or member.isdev()
                     ):
-                        raise ValueError("registry.invalid_archive_entry")
+                        raise SlotError("image.archive_invalid")
                     if member.isdir():
                         continue
                     if not member.isfile() or member.name in members:
-                        raise ValueError("registry.invalid_archive_entry")
+                        raise SlotError("image.archive_invalid")
                     members[member.name] = member
 
                 rewritten_blobs: dict[str, bytes] = {}
 
+                def extract(name):
+                    if name not in members:
+                        raise SlotError("image.archive_invalid")
+                    stream = archive.extractfile(members[name])
+                    if stream is None:
+                        raise SlotError("image.archive_invalid")
+                    return stream
+
                 def read_blob(digest):
                     if digest in rewritten_blobs:
                         return io.BytesIO(rewritten_blobs[digest])
-                    key = "blobs/sha256/" + self.digest(digest)
-                    member = members[key]
-                    stream = archive.extractfile(member)
-                    if stream is None:
-                        raise ValueError("registry.invalid_archive_entry")
-                    return stream
+                    return extract("blobs/sha256/" + self.digest(digest))
 
-                index_stream = archive.extractfile(members["index.json"])
-                if index_stream is None:
-                    raise ValueError("registry.invalid_archive_entry")
-                with index_stream:
+                with extract("index.json") as index_stream:
                     index_data = index_stream.read(16 * 1024 * 1024 + 1)
                     if len(index_data) > 16 * 1024 * 1024:
-                        raise ValueError("registry.metadata_too_large")
-                    index = json.loads(index_data)
+                        raise SlotError("image.archive_invalid")
+                    index = archive_json(index_data)
 
                 def select_manifest(index, depth=0):
-                    if depth > 8:
-                        raise ValueError("registry.index_depth_exceeded")
-                    for descriptor in index["manifests"]:
+                    entries = index.get("manifests")
+                    if depth > 8 or not isinstance(entries, list):
+                        raise SlotError("image.archive_invalid")
+                    for entry in entries:
+                        descriptor = image_descriptor(entry)
                         platform = descriptor.get("platform", {})
+                        if not isinstance(platform, dict):
+                            raise SlotError("image.archive_invalid")
                         if platform.get("architecture", architecture) != architecture or platform.get("os", "linux") != "linux":
                             continue
                         with read_blob(descriptor["digest"]) as stream:
                             manifest = stream.read(16 * 1024 * 1024 + 1)
                         if len(manifest) > 16 * 1024 * 1024:
-                            raise ValueError("registry.metadata_too_large")
+                            raise SlotError("image.archive_invalid")
                         if len(manifest) != descriptor["size"] or hashlib.sha256(manifest).hexdigest() != self.digest(descriptor["digest"]):
-                            raise ValueError("registry.digest_mismatch")
-                        content = json.loads(manifest)
+                            raise SlotError("image.archive_invalid")
+                        content = archive_json(manifest)
                         if "manifests" in content:
                             nested = select_manifest(content, depth + 1)
                             if nested:
@@ -404,23 +453,26 @@ class Module(Registry):
 
                 selected = select_manifest(index)
                 if selected is None:
-                    raise ValueError("registry.architecture_missing")
+                    raise SlotError("image.architecture_mismatch")
                 descriptor, manifest, content = selected
+                config, *_ = image_blobs(content)
                 normalized = False
                 if content["layers"] is None:
                     content["layers"] = []
                     normalized = True
-                with read_blob(content["config"]["digest"]) as stream:
+                with read_blob(config["digest"]) as stream:
                     configuration_data = stream.read(16 * 1024 * 1024 + 1)
                     if len(configuration_data) > 16 * 1024 * 1024:
-                        raise ValueError("registry.metadata_too_large")
-                    if (len(configuration_data) != content["config"]["size"]
-                            or "sha256:" + hashlib.sha256(configuration_data).hexdigest() != content["config"]["digest"]):
-                        raise ValueError("registry.digest_mismatch")
-                    configuration = json.loads(configuration_data)
+                        raise SlotError("image.archive_invalid")
+                    if (len(configuration_data) != config["size"]
+                            or "sha256:" + hashlib.sha256(configuration_data).hexdigest() != config["digest"]):
+                        raise SlotError("image.archive_invalid")
+                    configuration = archive_json(configuration_data)
                 if configuration.get("architecture") != architecture:
-                    raise ValueError("registry.architecture_mismatch")
+                    raise SlotError("image.architecture_mismatch")
                 rootfs = configuration.get("rootfs", {})
+                if not isinstance(rootfs, dict):
+                    raise SlotError("image.archive_invalid")
                 if not content["layers"] and "diff_ids" in rootfs and rootfs["diff_ids"] is None:
                     rootfs["diff_ids"] = []
                     configuration_data = json.dumps(configuration, separators=(",", ":")).encode()
@@ -443,7 +495,7 @@ class Module(Registry):
                             checksum.update(chunk)
                             actual_size += len(chunk)
                         if checksum.hexdigest() != digest or actual_size != blob["size"]:
-                            raise ValueError("registry.digest_mismatch")
+                            raise SlotError("image.archive_invalid")
                     size += actual_size
                 pool = self.placement.reserve(
                     image_id, owner, descriptor["digest"], size + len(manifest) + 4096

@@ -86,17 +86,17 @@ class Reconciler:
         request = ResourceRequest.objects.select_for_update().filter(node=self.node, pk=status.id).first()
         if request is None:
             return
-        workspace = Workspace.objects.filter(request=request).first()
+        workspace = Workspace.objects.select_for_update().filter(request=request).first()
         if workspace is None:
             return
         if workspace.ended_at:
             if status.state in {"ended", "failed"}:
                 transaction.on_commit(lambda: self.acknowledge_task(status.id))
             return
-        workspace.node_port = status.port
-        workspace.started_at = status.started_at or workspace.started_at
-        workspace.save(update_fields=["node_port", "started_at"])
         if status.state in {"ended", "failed"}:
+            if workspace.started_at is None and status.started_at is not None:
+                workspace.started_at = status.started_at
+                workspace.save(update_fields=["started_at"])
             state = (
                 "failed"
                 if status.state == "failed"
@@ -109,12 +109,23 @@ class Reconciler:
             detail = status.error.model_dump_json() if status.error else ""
             if mark_finished(request, state, status.exit_code, detail, status.ended_at):
                 transaction.on_commit(lambda: self.acknowledge_task(status.id))
-        else:
-            ResourceRequest.objects.filter(pk=request.pk).update(status=status.state)
-            if status.state == "running" and request.status != "running":
-                from tenon_control.core.services import audit
+            return
+        if workspace.stop_requested:
+            return
+        order = {"approved": 0, "scheduled": 0, "queued": 1, "starting": 2, "running": 3}
+        if request.status not in order or order[status.state] < order[request.status]:
+            return
+        if status.state == "running":
+            workspace.node_port = status.port or workspace.node_port
+            workspace.started_at = workspace.started_at or status.started_at or self.clock()
+            workspace.save(update_fields=["node_port", "started_at"])
+        if status.state == request.status:
+            return
+        ResourceRequest.objects.filter(pk=request.pk).update(status=status.state)
+        if status.state == "running":
+            from tenon_control.core.services import audit
 
-                audit(None, "running", request.pk, node=self.node.name)
+            audit(None, "running", request.pk, node=self.node.name)
 
     def acknowledge_task(self, identifier):
         try:

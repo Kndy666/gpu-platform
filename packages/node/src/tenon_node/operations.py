@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from tenon_contracts.messages import Reply, SyncProgress
-from tenon_contracts.texts import Message
+from tenon_contracts.module import SlotPending
 
 from .state import read_json, write_json
 
@@ -42,7 +42,7 @@ class Operations:
                 return
             try:
                 self.streams.remove(record["archive"])
-            except OSError:
+            except (OSError, SlotPending):
                 logger.warning("Temporary import archive cleanup will be retried")
             else:
                 record.pop("archive")
@@ -52,7 +52,7 @@ class Operations:
         with self.lock:
             records = [(path, read_json(path, {})) for path in self.directory.glob("*.json")]
             if any(path.stem in self.running and record.get("archive") == stream_id for path, record in records):
-                raise BlockingIOError("Stream operation is in progress")
+                raise SlotPending(reason="stream.in_use")
             self.streams.remove(stream_id)
             for path, record in records:
                 if record.get("archive") == stream_id:
@@ -97,14 +97,7 @@ class Operations:
                 # Pending records resume lazily when a controller retries after restart.
                 record = {"operation": command.operation.value, "state": "pending"}
                 if command.operation.value in {"image.export", "image.import"} and command.payload.get("stream_id"):
-                    archive = command.payload["stream_id"]
-                    try:
-                        self.streams.path(archive)
-                    except (ValueError, TypeError):
-                        return Reply(id=command.id, ok=False, error=Message(code="command.invalid", parameters={
-                            "operation": command.operation.value
-                        }))
-                    record["archive"] = archive
+                    record["archive"] = command.payload["stream_id"]
                 if command.operation.value in {
                     "image.export",
                     "image.import",
@@ -124,9 +117,10 @@ class Operations:
                         reply = execute(command)
                         record["reply"] = reply.model_dump(mode="json")
                         if record.get("sync"):
+                            pending = reply.error and reply.error.code == "operation.pending"
                             record["sync"].update(
-                                state="completed" if reply.ok else "failed",
-                                error=reply.error.model_dump(mode="json") if reply.error else None,
+                                state="completed" if reply.ok else "running" if pending else "failed",
+                                error=reply.error.model_dump(mode="json") if reply.error and not pending else None,
                             )
                             if "size_bytes" in reply.data:
                                 record["sync"].update(
@@ -136,9 +130,12 @@ class Operations:
                         with self.lock:
                             write_json(path, record)
                             self.release_import(path, record)
+                    except Exception as exc:
+                        logger.error("Command %r (%s) bulk result recording failed (%s)",
+                                     command.id, command.operation.value, type(exc).__name__)
                     finally:
                         with self.lock:
                             self.running.discard(key)
 
                 threading.Thread(target=worker, daemon=True, name="node-bulk").start()
-        return Reply(id=command.id, ok=False, error=Message(code="operation.pending"))
+        return Reply(id=command.id, ok=False, error=SlotPending().message)

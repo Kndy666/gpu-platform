@@ -3,7 +3,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 import logging
-import socket
 from threading import Lock
 from time import monotonic
 
@@ -21,8 +20,9 @@ commands = TypeAdapter(list[PeerRequest])
 
 def attach(stack, gateway, node, ticket):
     transport = gateway.module(node, "transport")
-    address = stack.enter_context(transport.open_port(gateway.endpoint(node), ticket.port))
-    connection = stack.enter_context(socket.create_connection((address.host, address.port), timeout=5))
+    forward = stack.enter_context(transport.open_port(gateway.endpoint(node), ticket.port))
+    connection = stack.enter_context(forward.connect(timeout=15, wait=True))
+    connection.settimeout(5)
     connection.sendall(ticket.secret.encode("ascii") + b"\n")
     with connection.makefile("rb", buffering=0) as stream:
         if stream.readline(4) != b"OK\n":

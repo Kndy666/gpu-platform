@@ -19,8 +19,9 @@ from tenon_contracts.messages import (
     encode_message,
     read_message,
 )
-from tenon_contracts.module import ModuleDescriptor
+from tenon_contracts.module import ModuleDescriptor, SlotError
 from tenon_contracts.resources import GPURequest, ResourceUsage
+from tenon_contracts.slots.build import BuildSpec
 from tenon_contracts.texts import Message
 from tenon_contracts.testing.helpers import await_result
 from tenon_node.commands import NodeEngine
@@ -45,6 +46,8 @@ class Runtime:
         return self.tasks[task.id]
 
     def status(self, task_id):
+        if task_id not in self.tasks:
+            raise SlotError("task.unavailable")
         return self.tasks[task_id]
 
     def stop(self, task_id):
@@ -551,7 +554,7 @@ def test_committed_build_result_survives_cleanup_and_does_not_reexecute(engine, 
         build=builder,
         registry=SimpleNamespace(store=lambda *args: stored, release_build_access=lambda *args: None),
     )
-    payload = {"id": "build", "owner": "owner", "architecture": "amd64", "description": "FROM scratch"}
+    payload = BuildSpec(id="build", owner="owner", architecture="amd64", description="FROM scratch")
     first = engine.execute(Operation.IMAGE_BUILD, payload)
     restarted = NodeEngine("node-a", "amd64", engine.slots, tmp_path)
     second = restarted.execute(Operation.IMAGE_BUILD, payload)

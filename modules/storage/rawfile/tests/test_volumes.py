@@ -6,7 +6,7 @@ import pytest
 
 from tenon_contracts.handoffs import VolumeRequest
 from tenon_contracts.assessment import ResourceIntent
-from tenon_contracts.module import ModuleContext, SlotPending
+from tenon_contracts.module import ModuleContext, SlotError, SlotPending
 from tenon_contracts.testing import StorageContract
 from tenon_contracts.testing.helpers import await_result
 from tenon_storage_rawfile.module import COPY_SCRIPT, Module
@@ -65,8 +65,9 @@ def test_creation_is_idempotent_and_owner_scoped(storage):
     request = VolumeRequest(id="work-a", kind="work", mount_path="/workspace", size_gib=20)
     first = module.create("owner-a", request)
     assert module.create("owner-a", request) == first
-    with pytest.raises(PermissionError):
+    with pytest.raises(SlotError) as caught:
         module.create("owner-b", request)
+    assert caught.value.message.code == "storage.volume_unavailable"
     assert len(backend.claims) == 1
 
 

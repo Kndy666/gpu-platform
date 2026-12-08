@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Iterable
 
 from tenon_contracts.messages import SyncProgress
+from tenon_contracts.module import SlotPending
 from tenon_contracts.texts import Message
 
 from .state import read_json, write_json
@@ -199,7 +200,7 @@ class Streams:
     def remove(self, stream_id: str) -> None:
         with self.archive_lock:
             if stream_id in self.in_use:
-                raise BlockingIOError("Stream is in use")
+                raise SlotPending(reason="stream.in_use")
             self.path(stream_id).unlink(missing_ok=True)
             for partial in self.directory.glob(f".incoming-{stream_id}.*"):
                 partial.unlink(missing_ok=True)

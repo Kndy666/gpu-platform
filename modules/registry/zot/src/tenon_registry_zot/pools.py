@@ -7,6 +7,8 @@ from decimal import Decimal
 from pathlib import Path
 from threading import Lock
 
+from tenon_contracts.module import SlotError
+
 from .accounts import atomic_write
 
 POOL_MOUNTS = Path("/var/lib/tenon-image-pools")
@@ -84,7 +86,7 @@ class ImagePlacement:
                 if capacity and free >= size:
                     choices.append((Decimal(user_usage[pool.name]) / capacity, -free, pool.name))
             if not choices:
-                raise OSError("registry.image_pool_capacity_unavailable")
+                raise SlotError("image.storage_unavailable")
             pool_name = min(choices)[2]
             atomic_write(path, json.dumps({"pool": pool_name, "owner": owner, "digest": digest, "size": size}))
             return pool_name

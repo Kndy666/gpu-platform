@@ -19,9 +19,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from tenon_contracts.handoffs import Image
-from tenon_contracts.module import ModuleDescriptor
+from tenon_contracts.module import ModuleDescriptor, SlotError
 from tenon_contracts.slots.build import Build, BuildResult, BuildSpec
-from tenon_contracts.texts import Message
+from tenon_contracts.texts import LocalizedText, Message
 
 from .options import Options
 from .host import PROFILE_NAME
@@ -52,6 +52,22 @@ class Module(Build):
         side="node",
         provides={"build_result": {"oci-archive"}},
         parameters=Options.model_json_schema(),
+        texts={
+            "build.invalid_resources": LocalizedText(
+                en="Build CPU and memory must be greater than zero.", zh_hans="构建的 CPU 和内存必须大于零。",
+            ),
+            "build.capacity_exceeded": LocalizedText(
+                en="The requested build resources exceed the builder's limits.",
+                zh_hans="申请的构建资源超过了构建器的上限。",
+            ),
+            "build.invalid_context": LocalizedText(
+                en="The build context is invalid or unavailable.", zh_hans="构建上下文无效或不可用。",
+            ),
+            "build.invalid_git_context": LocalizedText(
+                en="Provide a valid HTTPS Git repository URL without credentials.",
+                zh_hans="请提供不含凭据的有效 HTTPS Git 仓库地址。",
+            ),
+        },
     )
 
     def __init__(self, context, run=subprocess.run, background=True):
@@ -196,47 +212,51 @@ class Module(Build):
             directory = self.directory(spec.id)
             if (directory / "record.json").exists():
                 if self.read(spec.id)["spec"] != self.spec_record(spec):
-                    raise ValueError("build.conflict")
+                    raise SlotError("build.conflict", build_id=spec.id)
                 return self.status(spec.id)
             cpu = Decimal(spec.resources.get("cpu", 1))
             memory = Decimal(spec.resources.get("memory", 2))
             if cpu <= 0 or memory <= 0:
-                raise ValueError("build.invalid_resources")
+                raise SlotError("build.invalid_resources")
             if cpu > Decimal(
                 str(self.context.options.get("max_cpu", os.cpu_count() or 1))
             ) or memory > Decimal(str(self.context.options.get("max_memory_gib", 8))):
-                raise ValueError("build.capacity_exceeded")
+                raise SlotError("build.capacity_exceeded")
             writable(directory)
             context_directory = directory / "context"
             writable(context_directory)
             git_context = None
             if spec.context:
                 if "://" in spec.context:
-                    url = urlsplit(spec.context)
+                    try:
+                        url = urlsplit(spec.context)
+                        port = url.port
+                    except ValueError:
+                        raise SlotError("build.invalid_git_context") from None
                     if (
                         url.scheme != "https"
                         or not url.hostname
                         or url.username
                         or url.password
-                        or (url.port is not None and not 1 <= url.port <= 65535)
+                        or port == 0
                     ):
-                        raise ValueError("build.invalid_git_context")
+                        raise SlotError("build.invalid_git_context")
                     git_context = spec.context
                 else:
                     if spec.context.startswith("trusted:"):
                         key = spec.context.removeprefix("trusted:")
                         configured = self.context.options.get("trusted_contexts", {}).get(key)
                         if not configured:
-                            raise ValueError("build.unknown_trusted_context")
+                            raise SlotError("build.invalid_context")
                         allowed = (self.context.state_directory / configured).resolve()
                         source = allowed
                     else:
                         allowed = (self.root / "contexts").resolve()
                         source = (allowed / spec.context).resolve()
                     if not source.is_relative_to(allowed) or not source.is_dir():
-                        raise ValueError("build.invalid_context")
+                        raise SlotError("build.invalid_context")
                     if any(item.is_symlink() for item in source.rglob("*")):
-                        raise ValueError("build.context_symlink")
+                        raise SlotError("build.invalid_context")
                     shutil.copytree(source, context_directory, dirs_exist_ok=True)
             (context_directory / "Dockerfile").write_text(spec.description)
             for item in context_directory.rglob("*"):

@@ -12,7 +12,7 @@ from tenon_contracts.handoffs import Image, PortConnection, Snapshot
 from tenon_contracts.peer_ssh import FEATURE, SSH_PORT
 from tenon_contracts.assessment import ResourceAssessment
 from tenon_contracts.messages import ACTIVE_STATES, TaskSpec, TaskStatus
-from tenon_contracts.module import ModuleDescriptor
+from tenon_contracts.module import ModuleDescriptor, SlotError, SlotPending
 from tenon_contracts.resources import ResourceDefinition, ResourceUsage
 from tenon_contracts.slots.runtime import Runtime
 from tenon_contracts.texts import LocalizedText, Message
@@ -27,6 +27,10 @@ from .system_disk import DEFAULT_SYSTEM_STORAGE, GIB, SYSTEM_STORAGE, sample as 
 
 logger = logging.getLogger(__name__)
 IMAGE_CACHE_RETRY_SECONDS = 30
+
+
+def workspace_container(pod_status):
+    return next((c for c in pod_status.get("containerStatuses", []) if c["name"] == "workspace"), {})
 
 
 def quantity(value):
@@ -95,6 +99,28 @@ class Module(Runtime):
             "readonly_directory": {"local-directory"},
         },
         provides={"snapshot": {"oci-archive"}, FEATURE: {"ssh"}},
+        texts={
+            "runtime.snapshot_requires_running_task": LocalizedText(
+                en="The dev environment must be running before it can be saved.",
+                zh_hans="开发环境处于运行中状态时才能保存为镜像。",
+            ),
+            "runtime.task_ended": LocalizedText(
+                en="This task has already ended.", zh_hans="此任务已结束。",
+            ),
+            "runtime.invalid_expiry": LocalizedText(
+                en="The end time must be in the future.", zh_hans="结束时间必须晚于当前时间。",
+            ),
+            "runtime.invalid_key": LocalizedText(
+                en="The SSH public key is invalid.", zh_hans="SSH 公钥格式无效。",
+            ),
+            "runtime.invalid_resource_request": LocalizedText(
+                en="CPU, memory, and system volume requests must be positive whole numbers.",
+                zh_hans="CPU、内存和系统卷的申请量必须为正整数。",
+            ),
+            "runtime.invalid_environment_key": LocalizedText(
+                en="An environment variable name is invalid.", zh_hans="环境变量名称无效。",
+            ),
+        },
         events={
             "workspace_ssh_connected": LocalizedText(en="Workspace SSH connection opened", zh_hans="容器间 SSH 已连接"),
             "workspace_ssh_rejected": LocalizedText(en="Workspace SSH connection rejected", zh_hans="容器间 SSH 连接被拒绝"),
@@ -199,7 +225,10 @@ class Module(Runtime):
         )
 
     def read(self, task_id):
-        return json.loads(self.record_path(task_id).read_text())
+        try:
+            return json.loads(self.record_path(task_id).read_text())
+        except FileNotFoundError:
+            raise SlotError("task.unavailable") from None
 
     def save(self, task_id, record):
         path = self.record_path(task_id)
@@ -210,11 +239,11 @@ class Module(Runtime):
 
     def start(self, task, inputs):
         if task.node_id != self.context.node_id:
-            raise ValueError("runtime.wrong_node")
+            raise SlotError("task.wrong_node", node_id=self.context.node_id)
         if self.record_path(task.id).exists():
             record = self.read(task.id)
             if record["task"] != task.model_dump(mode="json"):
-                raise ValueError("runtime.task_conflict")
+                raise SlotError("task.conflict", task_id=task.id)
             return self.status(task.id)
         objects = task_objects(task, inputs, self.context.options, state_directory=self.context.state_directory)
         record = {
@@ -244,6 +273,7 @@ class Module(Runtime):
             del record["preparing"]
             self.save(task_id, record)
         task = TaskSpec.model_validate(record["task"])
+        state, started_at = record.get("state", "queued"), record.get("started_at")
         pods = self.client.list("pods", "tenon.dev/task-key=" + name_for(task_id))
         workload = self.client.get("Job" if task.kind == "batch" else "Pod", name_for(task_id))
         if workload is None:
@@ -251,29 +281,24 @@ class Module(Runtime):
                 id=task_id,
                 state="failed",
                 error=Message(code="runtime.workload_missing"),
+                started_at=started_at,
                 ended_at=datetime.now(timezone.utc),
             )
         else:
             self.client.check_owner(workload, task_id)
-            status = TaskStatus(id=task_id, state="queued", usage=task.resources, port=task.login_port)
+            status = TaskStatus(id=task_id, state=state, usage=task.resources, started_at=started_at)
             for pod in pods:
                 self.client.check_owner(pod, task_id)
                 current = pod.get("status", {})
-                terminated = next(
-                    (
-                        c.get("state", {}).get("terminated")
-                        for c in current.get("containerStatuses", [])
-                        if c.get("name") == "workspace"
-                    ),
-                    None,
-                )
+                container = workspace_container(current)
+                terminated = container.get("state", {}).get("terminated")
                 if terminated:
                     code = terminated["exitCode"]
                     status = TaskStatus(
                         id=task_id,
                         state="ended" if code == 0 else "failed",
                         exit_code=code,
-                        started_at=terminated.get("startedAt"),
+                        started_at=started_at or terminated.get("startedAt"),
                         ended_at=terminated.get("finishedAt") or datetime.now(timezone.utc),
                     )
                     break
@@ -282,25 +307,30 @@ class Module(Runtime):
                         id=task_id,
                         state="failed",
                         error=Message(code="runtime.exit_unknown"),
+                        started_at=started_at,
                         ended_at=datetime.now(timezone.utc),
                     )
                     break
-                if current.get("phase") == "Running":
-                    ready = any(
-                        c.get("type") == "Ready" and c.get("status") == "True"
-                        for c in current.get("conditions", [])
-                    )
-                    status.state = "running" if ready else "starting"
-                    status.started_at = current.get("startTime")
-                elif not pod.get("spec", {}).get("schedulingGates"):
+                if (container.get("started") is True and container.get("state", {}).get("running") is not None
+                        and not pod["metadata"].get("deletionTimestamp")):
+                    status.state = "running"
+                    if status.started_at is None:
+                        status.started_at = datetime.now(timezone.utc)
+                elif status.state == "queued" and not pod.get("spec", {}).get("schedulingGates"):
                     status.state = "starting"
-            if status.port is None:
-                service = self.client.get("Service", name_for(task_id))
-                if service:
-                    status.port = service.get("spec", {}).get("ports", [{}])[0].get("nodePort")
         if status.state not in ACTIVE_STATES:
             record["terminal"] = status.model_dump(mode="json")
             self.save(task_id, record)
+        elif status.state != state:
+            record["state"] = status.state
+            if status.started_at is not None:
+                record["started_at"] = status.started_at.isoformat()
+            self.save(task_id, record)
+        if status.state == "running":
+            service = self.client.get("Service", name_for(task_id))
+            if service:
+                self.client.check_owner(service, task_id)
+                status.port = service.get("spec", {}).get("ports", [{}])[0].get("nodePort")
         return status
 
     def stop(self, task_id):
@@ -324,11 +354,13 @@ class Module(Runtime):
             self.client.delete("Pod", pod["metadata"]["name"], task_id)
         remaining = self.client.list("pods", "tenon.dev/task-key=" + name_for(task_id))
         if any(pod.get("status", {}).get("phase") not in {"Failed", "Succeeded"} for pod in remaining):
-            return TaskStatus(id=task_id, state="running", usage=record["task"]["resources"])
+            return TaskStatus(id=task_id, state=record.get("state", "starting"),
+                              started_at=record.get("started_at"), usage=record["task"]["resources"])
         status = (
             TaskStatus.model_validate(record["terminal"])
             if record.get("terminal")
-            else TaskStatus(id=task_id, state="ended", ended_at=datetime.now(timezone.utc))
+            else TaskStatus(id=task_id, state="ended", started_at=record.get("started_at"),
+                            ended_at=datetime.now(timezone.utc))
         )
         record["terminal"] = status.model_dump(mode="json")
         record.pop("stopping", None)
@@ -338,10 +370,15 @@ class Module(Runtime):
     def workspace_ssh_endpoint(self, task_id: str, owner: str) -> PortConnection | None:
         from ipaddress import ip_address
 
-        record = self.read(task_id)
+        try:
+            record = self.read(task_id)
+        except SlotError as exc:
+            if exc.message.code == "task.unavailable":
+                return None
+            raise
         task = record["task"]
         if (task["owner"] != owner or FEATURE not in task.get("extensions", {})
-                or record.get("terminal") or record.get("stopping")):
+                or not record.get("started_at") or record.get("terminal") or record.get("stopping")):
             return None
         name = name_for(task_id)
         pods = self.client.list("Pod", f"tenon.dev/task-key={name}") if task["kind"] == "batch" else [
@@ -352,9 +389,8 @@ class Module(Runtime):
                 continue
             self.client.check_owner(pod, task_id)
             status = pod.get("status", {})
-            if (pod["metadata"].get("deletionTimestamp") or status.get("phase") != "Running"
-                    or not any(item.get("type") == "Ready" and item.get("status") == "True"
-                               for item in status.get("conditions", []))):
+            if (pod["metadata"].get("deletionTimestamp") or not status.get("podIP")
+                    or workspace_container(status).get("state", {}).get("running") is None):
                 continue
             return PortConnection(host=str(ip_address(status["podIP"])), port=SSH_PORT)
         return None
@@ -370,7 +406,7 @@ class Module(Runtime):
     def acknowledge(self, task_id):
         record = self.read(task_id)
         if not record.get("terminal") or record.get("stopping"):
-            raise ValueError("runtime.task_cleanup_pending")
+            raise SlotPending(reason="task.cleanup_pending", task_id=task_id)
         record["acknowledged"] = True
         self.save(task_id, record)
         if record.get("image_cache"):
@@ -427,11 +463,11 @@ class Module(Runtime):
     def extend(self, task_id, expires_at):
         status = self.status(task_id)
         if status.state not in ACTIVE_STATES:
-            raise ValueError("runtime.task_ended")
+            raise SlotError("runtime.task_ended")
         record = self.read(task_id)
         task = TaskSpec.model_validate(record["task"])
         if task.kind != "interactive" or expires_at <= datetime.now(timezone.utc):
-            raise ValueError("runtime.invalid_expiry")
+            raise SlotError("runtime.invalid_expiry")
         task.expires_at = expires_at
         self.client.call(
             "annotate",
@@ -460,11 +496,11 @@ class Module(Runtime):
 
     def set_authorized_keys(self, task_id, keys):
         record = self.read(task_id)
-        if self.status(task_id).state not in ACTIVE_STATES:
-            raise ValueError("runtime.task_ended")
+        if record.get("stopping") or self.status(task_id).state not in ACTIVE_STATES:
+            raise SlotError("runtime.task_ended")
         for key in keys:
             if "\n" in key or "\r" in key:
-                raise ValueError("runtime.invalid_key")
+                raise SlotError("runtime.invalid_key")
         name = name_for(task_id)
         secret = self.client.get("Secret", name)
         if secret is None:
@@ -491,17 +527,23 @@ class Module(Runtime):
     def snapshot(self, task_id, owner):
         record = self.read(task_id)
         if record["task"]["owner"] != owner:
-            raise PermissionError("runtime.owner_mismatch")
+            raise SlotError("task.unavailable")
+        if record.get("stopping") or record.get("terminal"):
+            raise SlotError("runtime.snapshot_requires_running_task")
         pods = self.client.list("pods", "tenon.dev/task-key=" + name_for(task_id))
-        if len(pods) != 1 or pods[0].get("status", {}).get("phase") != "Running":
-            raise ValueError("runtime.snapshot_requires_running_task")
+        if len(pods) != 1:
+            raise SlotError("runtime.snapshot_requires_running_task")
         pod = pods[0]
         self.client.check_owner(pod, task_id)
-        container = next(
-            c["containerID"] for c in pod["status"]["containerStatuses"] if c["name"] == "workspace"
-        ).removeprefix("containerd://")
-        if not re.fullmatch("[a-f0-9]{64}", container):
+        status = pod.get("status", {})
+        workspace = workspace_container(status)
+        if (pod["metadata"].get("deletionTimestamp") or status.get("phase") != "Running"
+                or workspace.get("state", {}).get("running") is None):
+            raise SlotError("runtime.snapshot_requires_running_task")
+        match = re.fullmatch(r"containerd://([a-f0-9]{64})", workspace.get("containerID", ""))
+        if not match:
             raise ValueError("runtime.invalid_container")
+        container = match[1]
         command = [
             self.context.options.get("nerdctl", "nerdctl"),
             "--address",
@@ -509,20 +551,6 @@ class Module(Runtime):
             "--namespace",
             "k8s.io",
         ]
-        differences = self.run(
-            [*command, "diff", container], check=True, capture_output=True, text=True, timeout=60
-        ).stdout
-        mounts = [
-            m["mountPath"].rstrip("/") for c in pod["spec"]["containers"] for m in c.get("volumeMounts", [])
-        ]
-        for line in differences.splitlines():
-            path = line[2:].strip()
-            if any(path == mount or path.startswith(mount + "/") for mount in mounts):
-                continue
-            if re.search(
-                r"(^|/)(\.ssh|\.aws|\.kube|\.env|credentials|id_rsa|id_ed25519)(/|$)|\.(pem|key)$", path
-            ):
-                raise ValueError("runtime.snapshot_contains_credentials")
         identifier = uuid4().hex
         reference = "localhost/tenon-snapshot:" + identifier
         location = self.root / (identifier + ".oci.tar")
@@ -531,23 +559,27 @@ class Module(Runtime):
             self.run(
                 [*command, "commit", "--pause=true", "--format", "oci", container, reference],
                 check=True,
+                capture_output=True,
                 timeout=300,
             )
             self.run(
                 ["k3s", "ctr", "--namespace", "k8s.io", "images", "export", str(raw), reference],
                 check=True,
+                capture_output=True,
                 timeout=300,
             )
             raw.chmod(0o600)
             sanitize_snapshot(raw, location)
-        except Exception:
-            location.unlink(missing_ok=True)
-            raise
         finally:
-            raw.unlink(missing_ok=True)
-            self.run(
-                ["k3s", "ctr", "--namespace", "k8s.io", "images", "rm", reference], check=False, timeout=60
-            )
+            try:
+                raw.unlink(missing_ok=True)
+            except OSError as exc:
+                logger.warning("Snapshot %s raw archive cleanup failed (%s)", identifier, type(exc).__name__)
+            try:
+                self.run(["k3s", "ctr", "--namespace", "k8s.io", "images", "rm", reference],
+                         check=False, capture_output=True, timeout=60)
+            except (OSError, subprocess.SubprocessError) as exc:
+                logger.warning("Snapshot %s temporary image cleanup failed (%s)", identifier, type(exc).__name__)
         return Snapshot(
             id=identifier,
             owner=owner,

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from tenon_contracts.assessment import ResourceAssessment
 from tenon_contracts.handoffs import Volume, VolumeRequest
-from tenon_contracts.module import ModuleDescriptor, SlotPending
+from tenon_contracts.module import ModuleDescriptor, SlotError, SlotPending
 from tenon_contracts.resources import ResourceDefinition, ResourceUsage, StoragePoolUsage
 from tenon_contracts.slots.storage import Storage
 from tenon_contracts.texts import LocalizedText, Message
@@ -61,6 +61,30 @@ class Module(Storage):
         side="node",
         requires={"runtime": {"k3s"}},
         provides={"volume": {"kubernetes-pvc"}},
+        texts={
+            "storage.volume_unavailable": LocalizedText(
+                en="The requested volume is unavailable.", zh_hans="所请求的存储卷不可用。",
+            ),
+            "storage.volume_conflict": LocalizedText(
+                en="The volume already exists with a different specification.",
+                zh_hans="存储卷已存在，但规格与本次请求不同。",
+            ),
+            "storage.invalid_size": LocalizedText(
+                en="The volume size must be greater than zero.", zh_hans="存储卷容量必须大于零。",
+            ),
+            "storage.capacity_unavailable": LocalizedText(
+                en="There is not enough available space for this volume.", zh_hans="可用空间不足，无法分配此存储卷。",
+            ),
+            "storage.copy_same_volume": LocalizedText(
+                en="Choose a different destination volume.", zh_hans="请选择不同的目标卷。",
+            ),
+            "storage.copy_conflict": LocalizedText(
+                en="The destination volume already contains a different copy.", zh_hans="目标卷已包含其他副本。",
+            ),
+            "storage.copy_failed": LocalizedText(
+                en="The volume copy failed.", zh_hans="存储卷复制失败。",
+            ),
+        },
         resources=[
             ResourceDefinition(key="storage", unit="GiB", accounting="volume", requestable=False,
                                label=LocalizedText(en="Storage", zh_hans="存储")),
@@ -100,9 +124,12 @@ class Module(Storage):
         temporary.replace(path)
 
     def get(self, volume_id, owner):
-        volume = Volume.model_validate_json(self.path(volume_id).read_text())
+        try:
+            volume = Volume.model_validate_json(self.path(volume_id).read_text())
+        except FileNotFoundError:
+            raise SlotError("storage.volume_unavailable") from None
         if volume.owner != owner:
-            raise PermissionError("storage.owner_mismatch")
+            raise SlotError("storage.volume_unavailable")
         return volume
 
     def claim(self, volume):
@@ -182,12 +209,12 @@ class Module(Storage):
 
     def create(self, owner, request):
         if request.size_gib <= 0:
-            raise ValueError("storage.invalid_size")
+            raise SlotError("storage.invalid_size")
         path = self.path(request.id)
         if path.exists():
             volume = self.get(request.id, owner)
             if volume.size_gib != request.size_gib or volume.mount_path != request.mount_path:
-                raise ValueError("storage.volume_conflict")
+                raise SlotError("storage.volume_conflict")
         else:
             pools = self.context.options.get("pools", [])
             storage_class = self.context.options.get("storage_class", "rawfile")
@@ -195,7 +222,7 @@ class Module(Storage):
                 eligible = [(capacity, name) for name, capacity in self.pool_availability(self.accounted_volumes()).items()
                             if capacity >= request.size_gib]
                 if not eligible:
-                    raise OSError("storage.capacity_unavailable")
+                    raise SlotError("storage.capacity_unavailable")
                 storage_class = max(eligible)[1]
             volume = Volume(
                 id=request.id,
@@ -350,7 +377,7 @@ class Module(Storage):
         if volume.metadata.get("resize_transition"):
             volume = self.finish_resize(volume)
         if size_gib <= 0:
-            raise ValueError("storage.invalid_size")
+            raise SlotError("storage.invalid_size")
         if size_gib == volume.size_gib:
             return volume
         if size_gib > volume.size_gib:
@@ -415,13 +442,13 @@ class Module(Storage):
     def copy(self, volume_id, owner, destination):
         source = self.get(volume_id, owner)
         if source.id == destination.id:
-            raise ValueError("storage.copy_same_volume")
+            raise SlotError("storage.copy_same_volume")
         if self.mounted(source.location):
             raise SlotPending(reason="storage.volume_busy")
         target = self.create(owner, destination)
         if target.metadata.get("copy_complete"):
             if target.metadata.get("copy_source") != source.id:
-                raise ValueError("storage.copy_conflict")
+                raise SlotError("storage.copy_conflict")
             return target
         name = "copy-" + hashlib.sha256((source.id + "\0" + destination.id).encode()).hexdigest()[:32]
         job = self.command("get", "job", name, "--ignore-not-found", "-o", "json")
@@ -433,7 +460,7 @@ class Module(Storage):
                 self.persist(target)
                 return target
             if job.get("status", {}).get("failed"):
-                raise OSError("storage.copy_failed")
+                raise SlotError("storage.copy_failed")
         else:
             self.command(
                 "create",

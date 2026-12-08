@@ -40,7 +40,9 @@ def dataset_content(relative, query="", node=None):
     try:
         result = gateway.request(node, Operation.DATASETS_LIST, path=relative)
     except NodeCommandError as exc:
-        if exc.message.code != "command.invalid":
+        if exc.message.code in {"datasets.item_unavailable", "command.invalid"}:
+            raise ValidationError(_("The requested item is unavailable."), code="dataset_not_found") from exc
+        if exc.message.code != "datasets.not_directory":
             raise
         try:
             return dataset_download(relative, node, gateway)

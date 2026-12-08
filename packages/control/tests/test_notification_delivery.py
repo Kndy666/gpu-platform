@@ -98,6 +98,9 @@ def test_task_start_report_notifies_owner_once_despite_repeated_reports(notifica
     status = TaskStatus(id=str(task.pk), state='running', started_at=timezone.now())
     reconciler = Reconciler(node)
     reconciler.apply_status(status)
+    reconciler.apply_status(TaskStatus(id=str(task.pk), state='starting'))
+    task.refresh_from_db()
+    assert task.status == 'running'
     reconciler.apply_status(status)
     notification = Notification.objects.get(event='running')
     assert notification.recipient_id == user.pk

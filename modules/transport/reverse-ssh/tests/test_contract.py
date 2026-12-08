@@ -1,12 +1,11 @@
 import shutil
-import socket
 import subprocess
 
 import pytest
 
 from tenon_contracts.module import ModuleContext
 from tenon_contracts.testing import TransportContract
-from tenon_contracts.testing.channels import echo_peer, local_ssh_process, protocol_peer
+from tenon_contracts.testing.channels import LocalSSH, echo_peer, protocol_peer
 from tenon_transport_reverse_ssh.module import Module
 
 pytest_plugins = ["tenon_contracts.testing.fixtures"]
@@ -20,9 +19,10 @@ def endpoint(tmp_path):
 
 @pytest.fixture
 def transport(tmp_path, endpoint):
+    ssh = LocalSSH()
     return Module(
         ModuleContext(state_directory=tmp_path, options={"socket_path": endpoint, "identity": "fixture-key"}),
-        popen=local_ssh_process,
+        popen=ssh.popen, run=ssh.run,
     )
 
 
@@ -40,19 +40,23 @@ class TestSSHTransportContract(TransportContract):
 def test_login_listener_does_not_join_the_persistent_ssh_master(transport, endpoint, echo_port, tmp_path):
     config = tmp_path / "ssh_config"
     config.write_text(f"Host *\n  ControlMaster auto\n  ControlPath {tmp_path}/master\n  ControlPersist 60\n")
+    popen = transport.popen
+    settings_seen = []
 
     def launch(arguments, **options):
         settings = subprocess.check_output(
             ["ssh", "-G", "-F", str(config), *arguments[1:]], text=True
         )
         effective = dict(line.split(" ", 1) for line in settings.splitlines() if " " in line)
-        assert effective["controlmaster"] in {"no", "false"}
-        assert effective.get("controlpath", "none") == "none"
-        return local_ssh_process(arguments, **options)
+        settings_seen.append(effective)
+        return popen(arguments, **options)
 
     transport.popen = launch
-    with transport.open_port(endpoint, echo_port) as address:
-        with socket.create_connection((address.host, address.port), timeout=2):
+    with transport.open_port(endpoint, echo_port) as forward:
+        with forward.connect(timeout=2, wait=True):
             pass
-    with pytest.raises(ConnectionRefusedError):
-        socket.create_connection((address.host, address.port), timeout=2)
+        assert settings_seen[0]["controlmaster"] in {"yes", "true"}
+        assert settings_seen[0]["controlpath"] != str(tmp_path / "master")
+        assert settings_seen[0]["controlpersist"] in {"no", "0"}
+    with pytest.raises(ConnectionError):
+        forward.connect(timeout=2)

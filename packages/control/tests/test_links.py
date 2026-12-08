@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from tenon_contracts.handoffs import LoginAddress, PortConnection
+from tenon_contracts.testing.channels import DirectForward
 from tenon_control.loop import links as routes
 
 
@@ -14,7 +15,11 @@ class Records:
     def filter(self, **parameters):
         if "pk" in parameters:
             record = next(row for row in self.rows if str(row.pk) == str(parameters["pk"]))
-            return SimpleNamespace(update=lambda **values: record.__dict__.update(values))
+            def update(**values):
+                record.__dict__.update(values)
+                return 1
+
+            return SimpleNamespace(update=update)
         return self
 
     def select_related(self, *fields):
@@ -25,9 +30,9 @@ class Entry:
     def __init__(self):
         self.opens, self.closes = [], []
 
-    def open(self, key, username, connection, public_port):
+    def open(self, key, username, forward, public_port):
         self.opens.append(key)
-        return LoginAddress(task_id=key, username=username, host=connection.host, port=public_port)
+        return LoginAddress(task_id=key, username=username, host=forward.direct_address.host, port=public_port)
 
     def close(self, key):
         self.closes.append(key)
@@ -43,7 +48,7 @@ class Transport:
             raise ConnectionError()
         self.active += 1
         try:
-            yield PortConnection(host="127.0.0.1", port=port)
+            yield DirectForward(PortConnection(host="127.0.0.1", port=port))
         finally:
             self.active -= 1
 
@@ -64,7 +69,7 @@ def harness(monkeypatch, rows):
         module=lambda node, slot: entry if slot == "entry" else transport, endpoint=lambda node: node.name
     )
     monkeypatch.setattr(routes, "Workspace", SimpleNamespace(objects=Records(rows)))
-    return routes.Links(gateway, probe=lambda connection: True), entry, transport
+    return routes.Links(gateway), entry, transport
 
 
 def test_routes_follow_durable_port_and_lifecycle_changes(monkeypatch):
@@ -76,9 +81,6 @@ def test_routes_follow_durable_port_and_lifecycle_changes(monkeypatch):
     workspace.node_port += 1
     links.tick()
     assert entry.opens == ["1", "1"] and entry.closes == ["1"]
-    links.probe = lambda connection: False
-    links.tick()
-    assert len(entry.opens) == 3 and transport.active == 1
     workspace.enabled = False
     links.tick()
     assert not links.active and transport.active == 0

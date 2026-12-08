@@ -96,8 +96,9 @@ def test_runtime_commits_supported_options_and_returns_only_sanitized_archive(tm
 
     source = tmp_path / "committed.tar"
     archive_fixture(source)
-    pod = {"spec": {"containers": [{"name": "workspace", "volumeMounts": []}]},
+    pod = {"metadata": {},
            "status": {"phase": "Running", "containerStatuses": [{"name": "workspace",
+                      "state": {"running": {}},
                       "containerID": "containerd://" + "a" * 64}]}}
     client = SimpleNamespace(list=lambda *args: [pod], check_owner=lambda *args: None)
     commands = []

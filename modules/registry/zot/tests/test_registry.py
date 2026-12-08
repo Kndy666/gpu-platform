@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from tenon_contracts.module import ModuleContext
+from tenon_contracts.module import ModuleContext, SlotError
 from tenon_contracts.handoffs import Snapshot
 from tenon_contracts.testing import RegistryContract
 from tenon_registry_zot.accounts import Accounts
@@ -107,8 +107,9 @@ def test_archive_import_records_independent_node_copy(registry):
 def test_invalid_content_never_publishes_tag(registry, architecture, corrupt):
     module, published = registry
     payload, _ = archive(architecture, corrupt)
-    with pytest.raises(ValueError):
+    with pytest.raises(SlotError) as caught:
         module.import_image("image-a", "owner-a", "amd64", [payload])
+    assert caught.value.message.code == ("image.archive_invalid" if corrupt else "image.architecture_mismatch")
     assert published == []
     assert not module.path("image-a").exists()
 
@@ -117,10 +118,12 @@ def test_image_record_cannot_be_reused_by_another_owner(registry):
     module, published = registry
     payload, _ = archive()
     module.import_image("image-a", "owner-a", "amd64", [payload])
-    with pytest.raises(PermissionError):
+    with pytest.raises(SlotError) as caught:
         module.get("image-a", "owner-b")
-    with pytest.raises(PermissionError):
+    assert caught.value.message.code == "image.unavailable"
+    with pytest.raises(SlotError) as caught:
         module.import_image("image-a", "owner-b", "amd64", [payload])
+    assert caught.value.message.code == "image.unavailable"
     assert len(published) == 1
 
 
@@ -132,8 +135,9 @@ def test_archive_links_are_rejected_before_upload(registry):
         member.type = tarfile.SYMTYPE
         member.linkname = "../../outside"
         tar.addfile(member)
-    with pytest.raises(ValueError):
+    with pytest.raises(SlotError) as caught:
         module.import_image("image-a", "owner-a", "amd64", [output.getvalue()])
+    assert caught.value.message.code == "image.archive_invalid"
     assert published == []
 
 

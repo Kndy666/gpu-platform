@@ -375,7 +375,9 @@ def await_task(execution):
         if "running" in states:
             for (kind, _), obj in execution[1].objects.items():
                 if kind == "Pod":
-                    obj["status"] = {"phase": "Running", "conditions": [{"type": "Ready", "status": "True"}]}
+                    obj["status"] = {"phase": "Running", "containerStatuses": [
+                        {"name": "workspace", "started": True, "state": {"running": {}}},
+                    ]}
         result = runtime.status(identifier)
         assert result.state in states
         return result

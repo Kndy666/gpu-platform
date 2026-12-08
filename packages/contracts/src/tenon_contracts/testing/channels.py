@@ -6,7 +6,10 @@ import socketserver
 import subprocess
 import threading
 from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
 
+from ..handoffs import PortConnection
 from ..messages import Reply, encode_message, read_message
 
 
@@ -59,11 +62,26 @@ def echo_peer():
         yield server.server_address[1]
 
 
-class ForwardProcess:
-    """Emulate the injected SSH subprocess's TCP forwarding using real sockets."""
+@dataclass
+class DirectForward:
+    direct_address: PortConnection
+    ready: bool = True
 
-    def __init__(self, specification):
-        host, port, target, remote = specification.split(":")
+    def connect(self, timeout, *, wait=False):
+        return socket.create_connection((self.direct_address.host, self.direct_address.port), timeout=timeout)
+
+
+class ForwardProcess:
+    """Emulate SSH's private control socket and local forward using isolated sockets."""
+
+    def __init__(self, control):
+        self.control = control
+        self.control.touch()
+        self.server = None
+        self.ended = False
+
+    def register(self, specification):
+        path, target, remote = specification.rsplit(":", 2)
 
         class Forward(socketserver.BaseRequestHandler):
             def handle(self):
@@ -78,27 +96,42 @@ class ForwardProcess:
                             self.request.sendall(received)
                             remaining -= len(received)
 
-        self.server = socketserver.ThreadingTCPServer((host, int(port)), Forward)
+        class Listener(socketserver.ThreadingUnixStreamServer):
+            daemon_threads = True
+
+        self.server = Listener(path, Forward)
         self.worker = threading.Thread(
             target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True
         )
         self.worker.start()
-        self.ended = False
 
     def poll(self):
         return 0 if self.ended else None
 
     def terminate(self):
-        self.server.shutdown()
-        self.server.server_close()
-        self.worker.join(timeout=2)
+        if self.server:
+            self.server.shutdown()
+            self.server.server_close()
+            self.worker.join(timeout=2)
+        self.control.unlink(missing_ok=True)
         self.ended = True
 
     def wait(self, timeout=None):
         return 0
 
 
-def local_ssh_process(arguments, **options):
-    if "-L" in arguments:
-        return ForwardProcess(arguments[arguments.index("-L") + 1])
-    return subprocess.Popen(shlex.split(arguments[-1]), **options)
+class LocalSSH:
+    def __init__(self):
+        self.forwards = {}
+
+    def popen(self, arguments, **options):
+        if "-N" in arguments:
+            control = Path(arguments[arguments.index("-S") + 1])
+            process = ForwardProcess(control)
+            self.forwards[control] = process
+            return process
+        return subprocess.Popen(shlex.split(arguments[-1]), **options)
+
+    def run(self, arguments, **options):
+        control = Path(arguments[arguments.index("-S") + 1])
+        self.forwards[control].register(arguments[arguments.index("-L") + 1])

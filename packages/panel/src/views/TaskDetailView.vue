@@ -57,8 +57,16 @@ const reviewBusy = ref(false);
 let pollTimer: number | null = null;
 
 const isActiveStatus = computed(() =>
-  Boolean(task.value && ["submitted", "scheduled", "queued", "starting", "preparing", "running"].includes(task.value.status)),
+  Boolean(task.value && ["submitted", "approved", "scheduled", "queued", "starting", "preparing", "running"].includes(task.value.status)),
 );
+
+const connectionEmptyMessage = computed(() => {
+  if (!task.value) return t("taskDetail.waitingConnection");
+  if (task.value.stop_requested) return t("taskDetail.connectionStopping");
+  if (!isActiveStatus.value) return t("taskDetail.connectionEnded");
+  if (task.value.status === "running") return t("taskDetail.connectionPreparing");
+  return t("taskDetail.waitingConnection");
+});
 
 const isOwner = computed(() => Boolean(task.value && auth.user && task.value.user_id === auth.user.id));
 
@@ -450,7 +458,7 @@ const backRoute = computed(() =>
               </div>
             </template>
 
-            <p v-else class="text-sm text-muted">{{ t("taskDetail.waitingConnection") }}</p>
+            <p v-else class="text-sm text-muted">{{ connectionEmptyMessage }}</p>
           </section>
 
           <!-- Reuse Environment -->

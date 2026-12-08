@@ -66,8 +66,8 @@ def await_build():
 
 @pytest.fixture
 def connect_echo():
-    def exchange(address, payload):
-        with socket.create_connection((address.host, address.port), timeout=5) as connection:
+    def exchange(forward, payload):
+        with forward.connect(timeout=5, wait=True) as connection:
             connection.sendall(payload)
             connection.shutdown(socket.SHUT_WR)
             with connection.makefile("rb") as response:

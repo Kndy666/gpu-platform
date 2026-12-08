@@ -7,6 +7,7 @@ import pytest
 from tenon_contracts.handoffs import PortConnection
 from tenon_contracts.module import ModuleContext
 from tenon_contracts.testing import EntryContract
+from tenon_contracts.testing.channels import DirectForward
 from tenon_entry_controller_forward.module import Module
 
 pytest_plugins = ["tenon_contracts.testing.fixtures"]
@@ -30,7 +31,7 @@ def test_forward_lifecycle_and_half_close(tmp_path):
                 state_directory=tmp_path, options={"bind_host": "127.0.0.1", "public_host": "127.0.0.1"}
             )
         )
-        target = PortConnection(host="127.0.0.1", port=upstream.server_address[1])
+        target = DirectForward(PortConnection(host="127.0.0.1", port=upstream.server_address[1]))
         try:
             address = entry.open("task", "member", target, public_port)
             assert entry.open("task", "member", target, public_port) == address
@@ -59,7 +60,7 @@ def test_invalid_port_has_no_listener(tmp_path):
     entry = Module(ModuleContext(state_directory=tmp_path))
     for port in (None, 0, 65536):
         with pytest.raises(ValueError):
-            entry.open("task", "member", PortConnection(host="127.0.0.1", port=22), port)
+            entry.open("task", "member", DirectForward(PortConnection(host="127.0.0.1", port=22)), port)
     assert not entry.listeners
 
 
@@ -70,7 +71,7 @@ def entry(tmp_path):
 
 @pytest.fixture
 def connection():
-    return PortConnection(host="127.0.0.1", port=2222)
+    return DirectForward(PortConnection(host="127.0.0.1", port=2222))
 
 
 @pytest.fixture

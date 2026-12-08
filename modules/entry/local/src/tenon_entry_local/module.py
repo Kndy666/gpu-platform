@@ -13,7 +13,7 @@ class Options(Contract):
 class Module(Entry):
     options_model = Options
     descriptor = ModuleDescriptor(
-        name="local", slot="entry", version="0.4.0", side="both", accepts={"port": {"tcp"}},
+        name="local", slot="entry", version="0.4.0", side="both", accepts={"port": {"direct-tcp"}},
         parameters=Options.model_json_schema(),
     )
 
@@ -21,7 +21,10 @@ class Module(Entry):
         super().__init__(context)
         self.addresses = {}
 
-    def open(self, task_id, username, connection, public_port):
+    def open(self, task_id, username, forward, public_port):
+        connection = forward.direct_address
+        if connection is None:
+            raise ValueError("entry.direct_address_required")
         if public_port is not None and public_port != connection.port:
             raise ValueError("local_port_mismatch")
         address = LoginAddress(

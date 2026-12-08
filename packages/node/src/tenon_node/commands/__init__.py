@@ -2,16 +2,18 @@
 
 import logging
 import threading
+import traceback
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import AwareDatetime, TypeAdapter, ValidationError
+from pydantic import ValidationError
 
-from tenon_contracts.handoffs import TaskInputs, VolumeRequest
+from tenon_contracts.handoffs import TaskInputs
 from tenon_contracts.events import ModuleEvent
-from tenon_contracts.assessment import ResourceAssessment, ResourceIntent
+from tenon_contracts.assessment import ResourceAssessment
 from tenon_contracts.messages import (
     ACTIVE_STATES,
     CapabilityReport,
@@ -23,8 +25,8 @@ from tenon_contracts.messages import (
     TaskStatus,
 )
 from tenon_contracts.module import SlotError, SlotPending
-from tenon_contracts.resources import Quantity, ResourceUsage
-from tenon_contracts.slots.build import BuildResult, BuildSpec
+from tenon_contracts.resources import ResourceUsage
+from tenon_contracts.slots.build import BuildResult
 from tenon_contracts.texts import Message
 
 from ..autonomy import stop_expired
@@ -32,9 +34,10 @@ from ..datasets import Datasets
 from ..events import Events
 from ..operations import Operations
 from ..peer_ssh import PeerBroker
-from tenon_contracts.peer_ssh import FEATURE, PeerIdentity, PeerLease, PeerRequest
+from tenon_contracts.peer_ssh import FEATURE, PeerIdentity
 from ..state import read_json, write_json
 from ..sync import Streams
+from .payloads import parse_payload
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +66,8 @@ class NodeEngine:
         self.state.setdefault("builds", {})
         self.state.setdefault("build_results", {})
         self.state.setdefault("build_cleanup", {})
+        self.state.setdefault("snapshot_cleanup", [])
+        self.active_snapshots: set[str] = set()
         self.state.setdefault("terminal_tasks", {})
         self.operations = Operations(state_directory / "operations", self.streams)
         self.events = Events(state_directory / "events")
@@ -176,8 +181,10 @@ class NodeEngine:
         runtime = self.slot("runtime")
         try:
             status = runtime.stop(task_id)
-        except (KeyError, FileNotFoundError):
-            if task_id not in self.state["tasks"] and task_id not in self.state["terminal_tasks"]:
+        except SlotError as exc:
+            if exc.message.code != "task.unavailable" or (
+                task_id not in self.state["tasks"] and task_id not in self.state["terminal_tasks"]
+            ):
                 raise
             # Preparation can fail before a runtime record exists. Keep a durable result
             # so cancellation, expiry, and acknowledgement can all be retried.
@@ -202,8 +209,9 @@ class NodeEngine:
                 raise SlotError("task.conflict", task_id=task.id)
             try:
                 return self.status(task.id)
-            except (KeyError, FileNotFoundError):
-                pass
+            except SlotError as exc:
+                if exc.message.code != "task.unavailable":
+                    raise
         if task.id in self.state["terminal_tasks"]:
             return self.status(task.id)
         if self.state["maintenance"]:
@@ -240,7 +248,9 @@ class NodeEngine:
             # Persist the intent when a backend may have started work before losing its reply.
             try:
                 current = self.slot("runtime").status(task.id)
-            except (KeyError, FileNotFoundError):
+            except SlotError as exc:
+                if exc.message.code != "task.unavailable":
+                    raise
                 self.release(task.id)
             else:
                 self.state["tasks"][task.id] = task.model_dump(mode="json")
@@ -269,7 +279,9 @@ class NodeEngine:
                     self.save()
                 try:
                     status = runtime.status(spec.id)
-                except (KeyError, FileNotFoundError):
+                except SlotError as exc:
+                    if exc.message.code != "task.unavailable":
+                        raise
                     self.release(spec.id)
                 else:
                     if status.state in ACTIVE_STATES:
@@ -292,6 +304,10 @@ class NodeEngine:
                         if result.state == "failed":
                             self.slot("build").release_result(build_id)
                         self.release_build_access(build_id)
+        with self.lock:
+            snapshots = set(self.state["snapshot_cleanup"]) - self.active_snapshots
+        for snapshot_id in snapshots:
+            self.release_snapshot(snapshot_id)
         self.operations.clean_expired()
         clean_archives = getattr(self.slots.get("registry"), "clean_temporary_archives", None)
         if clean_archives:
@@ -314,6 +330,25 @@ class NodeEngine:
             self.state["builds"].pop(build_id, None)
             self.save()
 
+    def release_snapshot(self, snapshot_id, command=None):
+        try:
+            self.slot("runtime").release_snapshot(snapshot_id)
+        except Exception as exc:
+            if command is not None:
+                self.command_failure(command, exc, stage="snapshot cleanup")
+            else:
+                logger.warning("Snapshot %s cleanup will be retried (%s)", snapshot_id, type(exc).__name__)
+        else:
+            with self.lock:
+                if snapshot_id in self.state["snapshot_cleanup"]:
+                    self.state["snapshot_cleanup"].remove(snapshot_id)
+                    try:
+                        self.save()
+                    except OSError as exc:
+                        self.state["snapshot_cleanup"].append(snapshot_id)
+                        logger.warning("Snapshot %s cleanup result could not be recorded (%s)",
+                                       snapshot_id, type(exc).__name__)
+
     def assess(self, intent):
         result = ResourceAssessment(feasible=True, quantities=dict(intent.resources), gpus=intent.gpus)
         if self.state["maintenance"]:
@@ -334,9 +369,14 @@ class NodeEngine:
         return result
 
     def handle(self, command: Command) -> Reply:
-        if command.operation == Operation.DATASETS_LIST:
-            # Listing reads the dataset filesystem independently of task and slot state.
-            return self.execute_reply(command)
+        try:
+            payload = parse_payload(command.operation, command.payload)
+        except ValidationError:
+            logger.info("Invalid command %r (%s)", command.id, command.operation.value)
+            return Reply(id=command.id, ok=False, error=Message(
+                code="command.invalid", parameters={"operation": command.operation.value}
+            ))
+        execute = partial(self.execute_reply, payload=payload)
         bulk = {
             Operation.IMAGE_EXPORT,
             Operation.IMAGE_IMPORT,
@@ -348,84 +388,106 @@ class NodeEngine:
             Operation.DATASETS_MANIFEST,
         }
         if command.operation in bulk:
-            return self.operations.request(command, self.execute_reply,
-                cache_result=command.operation != Operation.DATASETS_IMPORT)
+            try:
+                return self.operations.request(command, execute,
+                    cache_result=command.operation != Operation.DATASETS_IMPORT)
+            except Exception as exc:
+                return self.command_failure(command, exc, stage="bulk scheduling")
+        if command.operation == Operation.DATASETS_LIST:
+            # Listing reads the dataset filesystem independently of task and slot state.
+            return execute(command)
         with self.lock:
-            return self.execute_reply(command)
+            return execute(command)
 
-    def execute_reply(self, command: Command) -> Reply:
+    @staticmethod
+    def command_failure(command, exc, *, stage="execution"):
+        # Preserve component and location without printing exception arguments, command lines or payloads.
+        frames = " <- ".join(f"{frame.f_globals.get('__name__')}.{frame.f_code.co_name}:{line}"
+                             for frame, line in reversed(list(traceback.walk_tb(exc.__traceback__))))
+        logger.error("Command %r (%s) failed during %s: %s at %s",
+                     command.id, command.operation.value, stage, type(exc).__name__, frames)
+        return Reply(id=command.id, ok=False, error=Message(
+            code="command.failed", parameters={"operation": command.operation.value}
+        ))
+
+    def execute_reply(self, command: Command, payload) -> Reply:
         try:
-            result = self.execute(command.operation, command.payload)
+            result = self.execute(command.operation, payload, command=command)
             if hasattr(result, "model_dump"):
                 result = result.model_dump(mode="json")
             return Reply(id=command.id, ok=True, data=result or {})
         except SlotError as exc:
             return Reply(id=command.id, ok=False, error=exc.message)
-        except BlockingIOError:
-            return Reply(id=command.id, ok=False, error=Message(code="operation.pending"))
-        except (ValueError, ValidationError, KeyError, FileNotFoundError) as exc:
-            logger.info("Command %s rejected: %s", command.operation, type(exc).__name__)
-            return Reply(
-                id=command.id,
-                ok=False,
-                error=Message(code="command.invalid", parameters={"operation": command.operation.value}),
-            )
-        except Exception:
-            logger.exception("Command %s failed", command.operation)
-            return Reply(
-                id=command.id,
-                ok=False,
-                error=Message(code="command.failed", parameters={"operation": command.operation.value}),
-            )
+        except Exception as exc:
+            return self.command_failure(command, exc)
+
+    def save_image(self, payload, command):
+        self.require_feature("save_environment")
+        registry = self.slot("registry")
+        owner, image_id = payload["owner"], payload["image_id"]
+        try:
+            return registry.get(image_id, owner).model_copy(update={"credentials": {}})
+        except SlotError as exc:
+            if exc.message.code != "image.unavailable":
+                raise
+        snapshot = self.slot("runtime").snapshot(payload["task_id"], owner)
+        try:
+            with self.lock:
+                self.active_snapshots.add(snapshot.id)
+                self.state["snapshot_cleanup"].append(snapshot.id)
+                self.save()
+            return registry.store(snapshot, owner, image_id).model_copy(update={"credentials": {}})
+        finally:
+            try:
+                self.release_snapshot(snapshot.id, command)
+            finally:
+                with self.lock:
+                    self.active_snapshots.discard(snapshot.id)
 
     def execute_peer(self, operation, payload):
         self.require_feature(FEATURE)
         if self.peer is None:
             raise SlotError("feature.disabled", feature=FEATURE)
-        from uuid import UUID
-
         if operation == Operation.PEER_KEYS:
-            return self.peer.keys(payload["task_id"])
+            return self.peer.keys(str(payload["task_id"]))
         if operation == Operation.PEER_LEASES:
-            grants = {str(item.task_id): item for item in TypeAdapter(list[PeerLease]).validate_python(payload["leases"])}
+            grants = {str(item.task_id): item for item in payload["leases"]}
             owners = {key: task["owner"] for key, task in self.state["tasks"].items()
                       if FEATURE in task.get("extensions", {}) and key not in self.state["terminal_tasks"]}
             self.peer.lease(grants, owners)
         elif operation == Operation.PEER_PENDING:
             return {"requests": self.peer.requests()}
         elif operation == Operation.PEER_SOURCE:
-            return self.peer.claim(PeerRequest.model_validate(payload))
+            return self.peer.claim(payload)
         elif operation == Operation.PEER_TARGET:
-            return self.peer.approve(str(UUID(payload["target"])), payload["owner"])
+            return self.peer.approve(str(payload["target"]), payload["owner"])
         else:
-            self.peer.reject(UUID(payload["session"]))
+            self.peer.reject(payload["session"])
         return {}
 
-    def execute(self, operation, payload):
+    def execute(self, operation, payload, *, command=None):
         if operation.value.startswith("peer."):
             return self.execute_peer(operation, payload)
         if operation == Operation.EVENTS_ACK:
-            self.events.acknowledge(TypeAdapter(list[str]).validate_python(payload["ids"]))
+            self.events.acknowledge(payload["ids"])
             return {}
         if operation == Operation.RESOURCE_ASSESS:
-            return self.assess(ResourceIntent.model_validate(payload))
+            return self.assess(payload)
         if operation == Operation.CAPABILITIES:
             return self.capabilities()
         if operation == Operation.STATUS:
             return self.report()
         if operation == Operation.MAINTENANCE:
             value = payload["enabled"]
-            if not isinstance(value, bool):
-                raise ValueError("maintenance requires a boolean")
             self.state["maintenance"] = value
             self.save()
             return {"maintenance": value}
         if operation == Operation.TASK_START:
-            return self.start(TaskSpec.model_validate(payload))
+            return self.start(payload)
         if operation == Operation.TASK_STOP:
             return self.stop(payload["task_id"])
         if operation == Operation.TASK_ACK:
-            for task_id in TypeAdapter(list[str]).validate_python(payload["ids"]):
+            for task_id in payload["ids"]:
                 status = self.status(task_id)
                 if status.state in ACTIVE_STATES:
                     raise SlotPending(reason="task.cleanup_pending", task_id=task_id)
@@ -442,7 +504,7 @@ class NodeEngine:
         if operation == Operation.TASK_STATUS:
             return self.status(payload["task_id"])
         if operation == Operation.TASK_EXTEND:
-            expires_at = TypeAdapter(AwareDatetime).validate_python(payload["expires_at"])
+            expires_at = payload["expires_at"]
             result = self.slot("runtime").extend(payload["task_id"], expires_at)
             if payload["task_id"] in self.state["tasks"]:
                 self.state["tasks"][payload["task_id"]]["expires_at"] = expires_at.isoformat()
@@ -450,23 +512,18 @@ class NodeEngine:
             return result
         if operation == Operation.TASK_LOGS:
             tail = payload.get("tail", 200)
-            if not isinstance(tail, int) or not 1 <= tail <= 10000:
-                raise ValueError("invalid log limit")
             return {"logs": self.slot("runtime").logs(payload["task_id"], tail)}
         if operation == Operation.TASK_KEYS:
-            keys = TypeAdapter(list[str]).validate_python(payload["keys"])
+            keys = payload["keys"]
             self.slot("runtime").set_authorized_keys(payload["task_id"], keys)
             if payload["task_id"] in self.state["tasks"]:
                 self.state["tasks"][payload["task_id"]]["identity"]["ssh_keys"] = keys
                 self.save()
             return {}
         if operation == Operation.STORAGE_PREPARE:
-            return self.slot("storage").create(
-                payload["owner"], VolumeRequest.model_validate(payload["request"])
-            )
+            return self.slot("storage").create(payload["owner"], payload["request"])
         if operation == Operation.STORAGE_RESIZE:
-            size_gib = TypeAdapter(Quantity).validate_python(payload["size_gib"])
-            return self.slot("storage").resize(payload["volume_id"], payload["owner"], size_gib)
+            return self.slot("storage").resize(payload["volume_id"], payload["owner"], payload["size_gib"])
         if operation == Operation.STORAGE_DELETE:
             self.slot("storage").delete(payload["volume_id"], payload["owner"])
             return {}
@@ -477,21 +534,12 @@ class NodeEngine:
             return {"discarded": discarded}
         if operation == Operation.STORAGE_COPY:
             return self.slot("storage").copy(
-                payload["volume_id"], payload["owner"], VolumeRequest.model_validate(payload["destination"])
+                payload["volume_id"], payload["owner"], payload["destination"]
             )
         if operation == Operation.IMAGE_SAVE:
-            self.require_feature("save_environment")
-            snapshot = self.slot("runtime").snapshot(payload["task_id"], payload["owner"])
-            try:
-                return (
-                    self.slot("registry")
-                    .store(snapshot, payload["owner"], payload["image_id"])
-                    .model_copy(update={"credentials": {}})
-                )
-            finally:
-                self.slot("runtime").release_snapshot(snapshot.id)
+            return self.save_image(payload, command)
         if operation == Operation.IMAGE_BUILD:
-            spec = BuildSpec.model_validate(payload)
+            spec = payload
             original = spec.model_dump(mode="json")
             previous = self.state["build_results"].get(spec.id)
             if previous:
@@ -508,7 +556,6 @@ class NodeEngine:
                 spec.images = self.slot("registry").build_images(spec.owner, spec.images, spec.id)
             result = self.slot("build").build(spec)
             if result.state in {"completed", "failed"}:
-                self.release_build_access(spec.id)
                 if result.state == "completed" and result.image:
                     try:
                         result.image = (
@@ -516,9 +563,12 @@ class NodeEngine:
                             .store(result.image, spec.owner, spec.id)
                             .model_copy(update={"credentials": {}})
                         )
-                    except ValueError:
+                    except SlotPending:
+                        raise
+                    except SlotError as exc:
                         result.state, result.image = "failed", None
-                        result.error = Message(code="command.invalid", parameters={"operation": operation.value})
+                        result.error = exc.message
+                self.release_build_access(spec.id)
                 with self.lock:
                     self.state["build_results"][spec.id] = {
                         "spec": original,
@@ -555,8 +605,10 @@ class NodeEngine:
             if payload.get("resume_only") and not self.streams.exists(stream_id):
                 try:
                     existing = registry.get(*arguments[:2])
-                except FileNotFoundError:
-                    return {"needs_archive": True}
+                except SlotError as exc:
+                    if exc.message.code == "image.unavailable":
+                        return {"needs_archive": True}
+                    raise
                 if existing.architecture != arguments[2]:
                     raise SlotError("image.architecture_mismatch")
                 return existing.model_copy(update={"credentials": {}})
@@ -579,16 +631,23 @@ class NodeEngine:
             self.require_feature("public_datasets")
             path = self.dataset_service().resolve(payload["path"])
             stream_id = uuid4().hex
-
-            size = self.streams.file_source(stream_id, path)
+            if not path.is_file():
+                raise SlotError("datasets.item_unavailable")
+            try:
+                size = self.streams.file_source(stream_id, path)
+            except FileNotFoundError:
+                raise SlotError("datasets.item_unavailable") from None
             return {"stream_id": stream_id, "size_bytes": size, "filename": path.name}
         if operation == Operation.DATASETS_EXPORT:
             self.require_feature("dataset_sync")
             stream_id = uuid4().hex
             path = self.dataset_service().resolve(payload["path"])
-            details = path.stat()
+            try:
+                details = path.stat()
+            except FileNotFoundError:
+                raise SlotError("datasets.source_changed") from None
             if not path.is_file() or details.st_size != payload["size_bytes"] or details.st_mtime != payload["modified"]:
-                raise ValueError("dataset source changed")
+                raise SlotError("datasets.source_changed")
             size = self.streams.file_source(stream_id, path, payload.get("offset", 0))
             return {"stream_id": stream_id, "size_bytes": size}
         if operation == Operation.DATASETS_IMPORT:
@@ -608,10 +667,8 @@ class NodeEngine:
                 return {**result, "stream_id": stream_id}
             if action == "verify":
                 return {"verified": service.verify_file(identifier, payload["path"])}
-            if action == "commit":
-                service.finish(identifier)
-                return {}
-            raise ValueError("unsupported dataset import action")
+            service.finish(identifier)
+            return {}
         if operation == Operation.CLEANUP:
             for item in payload.get("volumes", []):
                 self.slot("storage").delete(item["id"], item["owner"])

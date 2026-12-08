@@ -1,5 +1,6 @@
 import socket
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pydantic import Field
 
 from tenon_contracts.base import Contract
@@ -9,6 +10,21 @@ from tenon_contracts.module import ModuleDescriptor
 from tenon_contracts.slots.transport import Transport
 
 from .wire import connect, encode_message, exchange, read_message
+
+
+@dataclass
+class DirectForward:
+    address: PortConnection
+    ready: bool = True
+
+    @property
+    def direct_address(self) -> PortConnection | None:
+        return self.address if self.ready else None
+
+    def connect(self, timeout: float, *, wait: bool = False) -> socket.socket:
+        if not self.ready:
+            raise ConnectionError("transport.forward_closed")
+        return socket.create_connection((self.address.host, self.address.port), timeout=timeout)
 
 
 class Options(Contract):
@@ -25,7 +41,7 @@ class Module(Transport):
         slot="transport",
         version="0.4.0",
         side="both",
-        provides={"port": {"tcp", "workspace-ssh"}, "stream": {"bytes"}},
+        provides={"port": {"tcp", "direct-tcp", "workspace-ssh"}, "stream": {"bytes"}},
         parameters=Options.model_json_schema(),
     )
 
@@ -78,4 +94,8 @@ class Module(Transport):
 
     @contextmanager
     def open_port(self, endpoint, port):
-        yield PortConnection(host=self.context.options.get("port_host", "127.0.0.1"), port=port)
+        forward = DirectForward(PortConnection(host=self.context.options.get("port_host", "127.0.0.1"), port=port))
+        try:
+            yield forward
+        finally:
+            forward.ready = False

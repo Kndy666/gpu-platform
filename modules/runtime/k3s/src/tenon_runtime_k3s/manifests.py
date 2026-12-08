@@ -10,6 +10,7 @@ from typing import Any
 
 from tenon_contracts.handoffs import GPUWorker, TaskInputs
 from tenon_contracts.messages import TaskSpec
+from tenon_contracts.module import SlotError
 from tenon_contracts.peer_ssh import FEATURE, PeerIdentity
 
 
@@ -97,7 +98,7 @@ def task_objects(task: TaskSpec, inputs: TaskInputs, options: dict, *, state_dir
     memory = task.resources.get("memory", 0)
     system_storage = task.resources.get("system_storage", 5)
     if any(value < 1 or value != int(value) for value in (cpu, memory, system_storage)):
-        raise ValueError("runtime.invalid_resource_request")
+        raise SlotError("runtime.invalid_resource_request")
     home = next(
         (volume.mount_path for volume in inputs.volumes if volume.mount_path.startswith("/home/")), None
     )
@@ -116,7 +117,7 @@ def task_objects(task: TaskSpec, inputs: TaskInputs, options: dict, *, state_dir
         env["TASK_ENV_NAMES"] = " ".join(dict.fromkeys([*task.environment, *inputs.gpu.environment]))
     for key in task.environment:
         if not key.isascii() or not key.replace("_", "a").isalnum() or key[0].isdigit():
-            raise ValueError("runtime.invalid_environment_key")
+            raise SlotError("runtime.invalid_environment_key")
     secret: dict[str, Any] = {
         "apiVersion": "v1",
         "kind": "Secret",
@@ -224,7 +225,11 @@ def task_objects(task: TaskSpec, inputs: TaskInputs, options: dict, *, state_dir
             "allowPrivilegeEscalation": True,
             "appArmorProfile": {"type": "Localhost", "localhostProfile": "tenon-workspace"},
         },
-        "readinessProbe": {"tcpSocket": {"port": 2222}, "initialDelaySeconds": 3, "periodSeconds": 5},
+        "startupProbe": {
+            "exec": {"command": ["/usr/bin/test", "-f", "/run/user/tenon-started"]},
+            "periodSeconds": 2,
+            "failureThreshold": 60,
+        },
     }
     spec: dict[str, Any] = {
         "restartPolicy": "Never",

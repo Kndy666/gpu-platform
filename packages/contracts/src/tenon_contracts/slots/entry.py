@@ -1,8 +1,9 @@
 from abc import ABC, abstractmethod
 from typing import ClassVar
 
-from ..handoffs import LoginAddress, PortConnection
+from ..handoffs import LoginAddress
 from ..module import Module
+from .transport import PortForward
 
 
 class Entry(Module, ABC):
@@ -10,7 +11,7 @@ class Entry(Module, ABC):
 
     @abstractmethod
     def open(
-        self, task_id: str, username: str, connection: PortConnection, public_port: int | None
+        self, task_id: str, username: str, forward: PortForward, public_port: int | None
     ) -> LoginAddress: ...
 
     @abstractmethod

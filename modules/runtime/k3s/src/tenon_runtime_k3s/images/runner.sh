@@ -46,6 +46,7 @@ for file in .bashrc .profile .bash_logout; do
     [[ -e "$HOME/$file" || ! -f "/etc/skel/$file" ]] || cp -n "/etc/skel/$file" "$HOME/$file"
 done
 mkdir -p /run/user
+rm -f /run/user/tenon-started
 docker_pid=''
 if [[ -x /opt/tenon/docker.sh ]]; then
     export XDG_RUNTIME_DIR=/run/user/1000 DOCKER_HOST=unix:///run/user/1000/docker.sock
@@ -103,6 +104,9 @@ PermitEmptyPasswords no
 PermitRootLogin no
 PubkeyAuthentication yes
 AuthenticationMethods publickey
+LoginGraceTime 30
+MaxStartups 10:30:30
+UseDNS no
 UsePAM no
 AllowTcpForwarding yes
 GatewayPorts no
@@ -141,9 +145,13 @@ stop() {
     kill -TERM -- "-$ssh_pid" 2>/dev/null || true
 }
 trap stop TERM INT
-sleep .2
-kill -0 "$ssh_pid" 2>/dev/null || exit 70
 if [[ "$TASK_MODE" == interactive ]]; then
+    until [[ $(ss -H -ltnp 'sport = :2222') == *"pid=$ssh_pid,"* ]]; do
+        (( stopped == 0 )) || exit 143
+        kill -0 "$ssh_pid" 2>/dev/null || exit 70
+        sleep .2
+    done
+    : > /run/user/tenon-started
     set +e
     wait "$ssh_pid"
     code=$?
@@ -156,6 +164,7 @@ setsid /bin/bash /run/tenon/command.sh \
     > >(tee -a /workspace/.tenon/stdout.log) \
     2> >(tee -a /workspace/.tenon/stderr.log >&2) &
 command_pid=$!
+: > /run/user/tenon-started
 set +e
 wait "$command_pid"
 code=$?

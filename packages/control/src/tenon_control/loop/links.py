@@ -1,10 +1,8 @@
 """Hold login routes while reconciling their durable workspace records."""
 
-import socket
 from contextlib import ExitStack
 from dataclasses import dataclass
 
-from tenon_contracts.handoffs import PortConnection
 from tenon_contracts.slots.entry import Entry
 from tenon_control.core.tasks.models import Workspace
 
@@ -14,21 +12,11 @@ class Route:
     module: Entry
     stack: ExitStack
     signature: tuple
-    connection: PortConnection
-
-
-def listening(connection):
-    try:
-        with socket.create_connection((connection.host, connection.port), timeout=0.3):
-            return True
-    except OSError:
-        return False
 
 
 class Links:
-    def __init__(self, gateway, probe=listening):
+    def __init__(self, gateway):
         self.gateway = gateway
-        self.probe = probe
         self.active: dict[str, Route] = {}
 
     def remove(self, key):
@@ -36,15 +24,17 @@ class Links:
         try:
             route.module.close(key)
         finally:
-            route.stack.close()
-            Workspace.objects.filter(pk=key).update(connection={})
+            try:
+                route.stack.close()
+            finally:
+                Workspace.objects.filter(pk=key).update(connection={})
 
     def tick(self):
-        workspaces = list(
-            Workspace.objects.filter(
-                request__status="running", cleanup_complete=False, node_port__isnull=False
-            ).select_related("request__node")
+        eligible = Workspace.objects.filter(
+            request__status="running", cleanup_complete=False, node_port__isnull=False,
+            stop_requested=False, ended_at__isnull=True,
         )
+        workspaces = list(eligible.select_related("request__node"))
         wanted = {str(row.pk) for row in workspaces}
         for key in set(self.active) - wanted:
             self.remove(key)
@@ -53,7 +43,7 @@ class Links:
             key, node = str(workspace.pk), workspace.request.node
             signature = (node.name, workspace.node_port, workspace.ssh_port, workspace.request.login_user)
             current = self.active.get(key)
-            if current and current.signature == signature and self.probe(current.connection):
+            if current and current.signature == signature:
                 continue
             if current:
                 self.remove(key)
@@ -61,13 +51,20 @@ class Links:
             entry = None
             try:
                 transport = self.gateway.module(node, "transport")
-                connection = stack.enter_context(
+                forward = stack.enter_context(
                     transport.open_port(self.gateway.endpoint(node), workspace.node_port)
                 )
                 entry = self.gateway.module(node, "entry")
-                address = entry.open(key, workspace.request.login_user, connection, workspace.ssh_port)
-                Workspace.objects.filter(pk=workspace.pk).update(connection=address.model_dump(mode="json"))
-                self.active[key] = Route(entry, stack, signature, connection)
+                address = entry.open(key, workspace.request.login_user, forward, workspace.ssh_port)
+                updated = eligible.filter(
+                    pk=workspace.pk, request__node__name=node.name, node_port=workspace.node_port,
+                    ssh_port=workspace.ssh_port, request__login_user=workspace.request.login_user,
+                ).update(connection=address.model_dump(mode="json"))
+                if updated:
+                    self.active[key] = Route(entry, stack, signature)
+                else:
+                    entry.close(key)
+                    stack.close()
             except Exception as exc:
                 Workspace.objects.filter(pk=workspace.pk).update(connection={})
                 try:

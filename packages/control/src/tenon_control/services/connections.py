@@ -6,7 +6,7 @@ from tenon_contracts.handoffs import LoginAddress
 
 def connection_for(request):
     workspace = getattr(request, "workspace", None)
-    if request.status != "running" or not workspace or not workspace.connection:
+    if request.status != "running" or not workspace or workspace.stop_requested or not workspace.connection:
         return None
     try:
         address = LoginAddress.model_validate(workspace.connection)

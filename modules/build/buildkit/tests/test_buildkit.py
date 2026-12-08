@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 
 from tenon_build_buildkit.module import Module
-from tenon_contracts.module import ModuleContext
+from tenon_contracts.module import ModuleContext, SlotError
 from tenon_contracts.slots.build import BuildSpec
 from tenon_contracts.testing import BuildContract
 
@@ -87,14 +87,17 @@ def test_conflict_capacity_and_context_confinement(builder):
     builder.build(spec())
     changed = spec()
     changed.resources["cpu"] = Decimal(3)
-    with pytest.raises(ValueError):
+    with pytest.raises(SlotError) as caught:
         builder.build(changed)
-    with pytest.raises(ValueError):
+    assert caught.value.message.code == "build.conflict"
+    with pytest.raises(SlotError) as caught:
         builder.build(spec("huge", 9))
+    assert caught.value.message.code == "build.capacity_exceeded"
     escaped = spec("escaped")
     escaped.context = "../../outside"
-    with pytest.raises(ValueError):
+    with pytest.raises(SlotError) as caught:
         builder.build(escaped)
+    assert caught.value.message.code == "build.invalid_context"
 
 
 def test_builder_restart_marks_inflight_build_failed(builder):
@@ -120,8 +123,9 @@ def test_trusted_build_context_is_explicit_and_confined(builder):
     )
     unknown = spec("unknown-assets")
     unknown.context = "trusted:unknown"
-    with pytest.raises(ValueError):
+    with pytest.raises(SlotError) as caught:
         builder.build(unknown)
+    assert caught.value.message.code == "build.invalid_context"
 
 
 @pytest.mark.parametrize("context", [
@@ -142,8 +146,9 @@ def test_git_context_accepts_https_repositories_on_any_host(builder, context):
 def test_git_context_rejects_invalid_urls_and_embedded_credentials(builder, context):
     request = spec("invalid-origin")
     request.context = context
-    with pytest.raises(ValueError):
+    with pytest.raises(SlotError) as caught:
         builder.build(request)
+    assert caught.value.message.code == "build.invalid_git_context"
 
 
 def test_build_deadline_reclaims_serial_executor(builder):

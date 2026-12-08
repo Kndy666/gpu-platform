@@ -11,6 +11,7 @@ from typing import List
 import threading
 
 from tenon_contracts.handoffs import ReadOnlyDirectory
+from tenon_contracts.module import SlotError
 from .state import read_json, write_json
 
 
@@ -122,13 +123,21 @@ class Datasets:
         relative_path(value)
         path = (self.root / value).resolve()
         if not path.is_relative_to(self.root) or path.is_relative_to(self.transactions):
-            raise ValueError("dataset path escapes its root")
+            raise SlotError("datasets.item_unavailable")
         return path
 
     def list(self, value: str = "") -> list[dict]:
         directory = self.resolve(value)
+        try:
+            children = sorted(directory.iterdir())
+        except NotADirectoryError:
+            if directory.is_file():
+                raise SlotError("datasets.not_directory") from None
+            raise SlotError("datasets.item_unavailable") from None
+        except FileNotFoundError:
+            raise SlotError("datasets.item_unavailable") from None
         result = []
-        for child in sorted(directory.iterdir()):
+        for child in children:
             if child.is_symlink() or child == self.transactions:
                 continue
             details = child.stat()

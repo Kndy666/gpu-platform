@@ -141,11 +141,15 @@ class Module:
 
 
 class SlotError(Exception):
+    """An expected refusal with a stable code and safe caller-visible parameters."""
+
     def __init__(self, code: str, **parameters: Any):
         self.message = Message(code=code, parameters=parameters)
         super().__init__(code)
 
 
 class SlotPending(SlotError):
+    """Work is in progress or temporarily blocked and may be polled again."""
+
     def __init__(self, **parameters: Any):
         super().__init__("operation.pending", **parameters)
