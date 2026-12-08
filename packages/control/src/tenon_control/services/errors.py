@@ -65,6 +65,7 @@ def message(code, node=None, parameters=None):
     known = {
         "feature_disabled": _("This server does not offer this feature. Choose a server that supports it."),
         "node_unavailable": _("This server is unavailable. Select another server or try again later."),
+        "volume_discard_pending": _("The server is checking whether this volume has backing storage."),
         "image_quota_exceeded": _("There is too little image space left. Delete unused images or ask an administrator to increase the quota."),
         "image_architecture_mismatch": _("This image cannot run on the destination server. Choose a server with a matching architecture."),
         "image_unavailable": _("This image is unavailable. Choose another image from the catalog."),

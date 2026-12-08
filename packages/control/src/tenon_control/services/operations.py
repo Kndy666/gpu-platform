@@ -1026,7 +1026,7 @@ def shorten(request, pk):
 def save(request, pk):
     body(request, set())
     source = get_object_or_404(
-        ResourceRequest.objects.exclude(workspace__stop_requested=True),
+        ResourceRequest.objects.select_for_update(of=("self",)).exclude(workspace__stop_requested=True),
         pk=pk,
         user=request.user,
         mode="interactive",
@@ -1130,6 +1130,14 @@ def volume(request, pk):
         request_volume_deletion(obj.pk, request.user)
         obj.refresh_from_db()
     return success(volume_data(obj), 202 if request.method == "DELETE" else 200)
+
+
+@endpoint("POST", staff=True, idempotent=True)
+def volume_recover(request, pk):
+    from .volume_recovery import recover_volume
+
+    task = recover_volume(request.user, pk, **body(request, {"duration_hours"}))
+    return success(task_data(get_task(request, task.pk), actor=request.user), 201)
 
 
 def download_response(content):
@@ -1310,6 +1318,11 @@ def group(request, pk):
 def storage(request):
     from tenon_control.core.nodes.selection import selected_node
     from .storage import system_disks, system_volume_rows
+    from .volume_recovery import can_recover_volume
+
+    def admin_volume_data(volume):
+        data = volume_data(volume)
+        return {**data, "can_recover": can_recover_volume(volume, busy=data["busy"])}
 
     node = selected_node(request.GET["node"]) if request.GET.get("node") else None
     pools = [
@@ -1340,9 +1353,10 @@ def storage(request):
     query = (
         node_filter(request, volumes_for(request.user))
         .exclude(state="deleted")
+        .select_related("node", "user__profile")
         .order_by("user__username", "kind")
     )
-    response = page(request, query, volume_data, prepare=annotate_volume_usage)
+    response = page(request, query, admin_volume_data, prepare=annotate_volume_usage)
     payload = json.loads(response.content)["data"]
     node_id = node.pk if node else None
     system_query, serialize = system_volume_rows(node_id)

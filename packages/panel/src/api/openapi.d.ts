@@ -969,6 +969,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/volumes/{pk}/recover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a recovery environment for a retained work volume */
+        post: operations["volume_recover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/datasets": {
         parameters: {
             query?: never;
@@ -3385,6 +3402,14 @@ export interface components {
         Envelope_VolumeData_: {
             data: components["schemas"]["VolumeData"];
         };
+        /** VolumeRecoveryRequest */
+        VolumeRecoveryRequest: {
+            /**
+             * Duration Hours
+             * @default 4
+             */
+            duration_hours: number;
+        };
         /** DatasetQuery */
         DatasetQuery: {
             /**
@@ -3911,9 +3936,76 @@ export interface components {
              */
             system_page: number;
         };
+        /** AdminVolumeData */
+        AdminVolumeData: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** User Id */
+            user_id: number;
+            /** Node Id */
+            node_id: number;
+            /** Node Name */
+            node_name: string;
+            /** Request Id */
+            request_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "home" | "work";
+            /** Size Gib */
+            size_gib: number;
+            /** Location */
+            location: string;
+            /** State */
+            state: string;
+            /** Retain Until */
+            retain_until: string | null;
+            /** Notified At */
+            notified_at: string | null;
+            /** Deletion Error */
+            deletion_error: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Pool Id */
+            pool_id: number;
+            /** Pool Name */
+            pool_name: string;
+            /** Username */
+            username: string;
+            /** Request Name */
+            request_name: string | null;
+            /** Busy */
+            busy: boolean;
+            /** Can Recover */
+            can_recover: boolean;
+        } & {
+            [key: string]: unknown;
+        };
         /** Envelope[StorageData] */
         Envelope_StorageData_: {
             data: components["schemas"]["StorageData"];
+        };
+        /** Page[AdminVolumeData] */
+        Page_AdminVolumeData_: {
+            /** Items */
+            items: components["schemas"]["AdminVolumeData"][];
+            /** Count */
+            count: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Next Page */
+            next_page: number | null;
+        } & {
+            [key: string]: unknown;
         };
         /** Page[SystemVolumeData] */
         Page_SystemVolumeData_: {
@@ -3934,7 +4026,7 @@ export interface components {
         StorageData: {
             /** Pools */
             pools: components["schemas"]["StorageDiskData"][];
-            volumes: components["schemas"]["Page_VolumeData_"];
+            volumes: components["schemas"]["Page_AdminVolumeData_"];
             system_volumes: components["schemas"]["Page_SystemVolumeData_"];
         };
         /** SystemVolumeData */
@@ -13640,6 +13732,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    volume_recover_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+                /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
+                "X-Tenon-CSRF-Token"?: string | null;
+            };
+            path: {
+                pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VolumeRecoveryRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_TaskData_"];
                 };
             };
             /** @description Bad Request */

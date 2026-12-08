@@ -178,6 +178,7 @@ OPERATION_RESPONSES = {
     "node_options": Envelope[schemas.NodeOptionsData],
     "shorten": Envelope[TaskData],
     "review": Envelope[TaskData],
+    "volume_recover": Envelope[TaskData],
     "inbox_list": Envelope[Page[schemas.InboxItem]],
     "inbox_detail": Envelope[schemas.InboxItem],
     "inbox_read": Envelope[schemas.InboxItem],
@@ -329,7 +330,7 @@ def _register(route, handler, summary, schema):
             model = cast(type[BaseModel], OPERATION_RESPONSES[handler.__name__])
             if handler is operations.session and method == "DELETE":
                 model = Envelope[schemas.SignedOutData]
-            responses = {201 if handler.__name__ == "notice_create" else 200: model}
+            responses = {201 if handler.__name__ in {"notice_create", "volume_recover"} else 200: model}
         if handler is operations.image and method == "DELETE":
             responses = {200: Envelope[ImageData], 202: Envelope[ImageData]}
         responses.update(

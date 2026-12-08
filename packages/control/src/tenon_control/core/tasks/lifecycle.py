@@ -5,7 +5,10 @@ from tenon_control.core.retention.models import TenonSettings, VolumeAllocation
 from tenon_control.core.requests.models import ResourceRequest
 from tenon_control.core.tasks.models import Workspace
 from tenon_control.core.accounts.models import UserProfile
-from ..services import audit, work_volume, volume_in_use
+from ..services import audit, work_owner, volume_in_use
+
+
+VOLUME_RECOVERY = "volume_recovery"
 
 
 @transaction.atomic
@@ -14,22 +17,16 @@ def reserve_dispatch(req, ws):
 
     UserProfile.objects.select_for_update().get(user=req.user)
     req.refresh_from_db(fields=["ends_at"], from_queryset=ResourceRequest.objects.select_for_update())
-    policy = policy_for(req.user)
     ws.refresh_from_db()
     if ws.stop_requested or ws.ended_at:
         return False
     if ws.dispatch_started_at:
         return True
-    if not policy.unlimited:
-        active = [
-            row.request
-            for row in Workspace.objects.filter(
-                request__user=req.user, cleanup_complete=False, dispatch_started_at__isnull=False
-            )
-            .exclude(pk=ws.pk)
-            .select_related("request")
-        ]
-        if len(active) >= policy.concurrent_tasks:
+    if not ws.allocations.get(VOLUME_RECOVERY):
+        policy = policy_for(req.user)
+        if not policy.unlimited and Workspace.objects.filter(
+            request__user=req.user, cleanup_complete=False, dispatch_started_at__isnull=False
+        ).exclude(pk=ws.pk).count() >= policy.concurrent_tasks:
             return False
     ws.dispatch_started_at = timezone.now()
     ws.save(update_fields=["dispatch_started_at"])
@@ -89,14 +86,14 @@ def complete_cleanup(req):
     ws.save(update_fields=["cleanup_complete", "ssh_port", "connection"])
     release_resources(req.user, str(req.pk))
     now = timezone.now()
-    volume = work_volume(req)
+    volume = VolumeAllocation.objects.filter(request=work_owner(req)).first()
     if volume is not None and not volume_in_use(volume, excluding=req.pk):
         VolumeAllocation.objects.filter(pk=volume.pk).update(
             retain_until=now + timedelta(days=TenonSettings.load().workspace_retention_days)
         )
     if req.source_environment_id and volume is not None and volume.request_id == req.pk:
-        original = work_volume(req.source_environment)
-        if original.state not in {"deleting", "deleted"} and not volume_in_use(original, excluding=req.pk):
+        original = VolumeAllocation.objects.filter(request=work_owner(req.source_environment)).first()
+        if original and original.state not in {"deleting", "deleted"} and not volume_in_use(original, excluding=req.pk):
             VolumeAllocation.objects.filter(pk=original.pk).update(
                 retain_until=now + timedelta(days=TenonSettings.load().workspace_retention_days)
             )

@@ -672,6 +672,13 @@ export default {
     deleteVolumeBody: "All files inside this volume will be permanently erased and cannot be recovered. Only idle volumes can be deleted.",
     volumeBusyHint: "Stop the task using this volume and wait for resources to release before deleting.",
     volumeDeleting: "Volume deletion scheduled.",
+    recoverVolume: "Recover",
+    recoverVolumeTitle: "Launch recovery environment",
+    recoverVolumeBody: "Start a CPU-only dev environment (2 CPU, 4 GiB RAM) on {node} for {user} with this {size} GiB work volume mounted at /workspace. Both the owner and administrators can connect over SSH to copy data.",
+    recoverVolumeDuration: "Duration",
+    recoverVolumeHours: "{hours} hours",
+    recoverVolumeConfirm: "Launch recovery",
+    volumeRecoverStarted: "Recovery environment started.",
 
     managedImagesTitle: "Managed images",
     managedImagesSubtitle: "Inspect and manage shared and private images across all nodes.",

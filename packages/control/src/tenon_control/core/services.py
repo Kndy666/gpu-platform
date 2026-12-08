@@ -185,28 +185,26 @@ def validate_request(req):
 
 
 def reserve_volume(user, size, kind, req=None, node=None):
-    now = timezone.now()
     from tenon_control.core.nodes.models import default_node_id
 
     node_id = req.node_id if req else node.pk if node else default_node_id()
-    for pool in StoragePool.objects.filter(
-        node_id=node_id, healthy=True, observed_at__gte=now - timedelta(minutes=2)
-    ).order_by("-free_gib", "name"):
-        available = pool_available(pool)
-        if size <= available:
-            updated = StoragePool.objects.filter(
-                pk=pool.pk, reserved_gib=pool.reserved_gib, healthy=True
-            ).update(reserved_gib=F("reserved_gib") + size)
-            if updated:
-                return VolumeAllocation.objects.create(
-                    node_id=node_id,
-                    user=user,
-                    request=req,
-                    kind=kind,
-                    pool=pool,
-                    size_gib=size,
-                )
+    for pool in available_volume_pools(node_id, size):
+        updated = StoragePool.objects.filter(
+            pk=pool.pk, reserved_gib=pool.reserved_gib, healthy=True
+        ).update(reserved_gib=F("reserved_gib") + size)
+        if updated:
+            return VolumeAllocation.objects.create(
+                node_id=node_id, user=user, request=req, kind=kind, pool=pool, size_gib=size,
+            )
     raise ValidationError(tr("There is too little storage for this volume. Request a smaller volume or select another server."))
+
+
+def available_volume_pools(node_id, size):
+    for pool in StoragePool.objects.filter(
+        node_id=node_id, healthy=True, observed_at__gte=timezone.now() - timedelta(minutes=2)
+    ).order_by("-free_gib", "name"):
+        if size <= pool_available(pool):
+            yield pool
 
 
 def home_resize_delta(user, size, node=None):
@@ -266,6 +264,8 @@ def resize_home(user, size, actor):
 
 @transaction.atomic
 def approve(request_id, actor, reason="", priority=None):
+    from .volumes import DISCARD_PENDING
+
     if actor is not None and (not actor.is_staff):
         raise ValidationError(tr("Administrator permission is required."))
     req = ResourceRequest.objects.select_related("user__profile", "image").get(pk=request_id)
@@ -291,7 +291,7 @@ def approve(request_id, actor, reason="", priority=None):
         .exclude(state="deleted")
         .first()
     )
-    if home and home.state == "deleting":
+    if home and (home.state == "deleting" or home.deletion_error == DISCARD_PENDING):
         raise ValidationError(tr("The home volume is being deleted. Wait for deletion to finish."))
     if not home:
         reserve_volume(req.user, req.user.profile.home_size_gib, "home", node=req.node)

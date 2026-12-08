@@ -16,7 +16,7 @@ from tenon_control.core.nodes.models import SystemObservation
 from tenon_control.core.services import work_volume
 from tenon_control.core.ssh_access import authorized_keys
 from tenon_control.core.tasks.lifecycle import (
-    allocate_port, complete_cleanup, mark_finished, reserve_dispatch,
+    VOLUME_RECOVERY, allocate_port, complete_cleanup, mark_finished, reserve_dispatch,
 )
 from tenon_control.services.resources import (
     register_capabilities,
@@ -216,15 +216,21 @@ class Reconciler:
                     if not assessment.feasible:
                         transaction.set_rollback(True)
                         return
-                    spec.gpus = assessment.gpus
+                    recovery = workspace.allocations.get(VOLUME_RECOVERY)
+                    if not recovery:
+                        spec.gpus = assessment.gpus
                     from tenon_control.core.quotas.accounting import definitions
                     registered = definitions(self.node)
                     spec.resources = {key: amount for key, amount in assessment.quantities.items()
-                                      if key in registered and registered[key].resource.accounting == "task" and amount > 0}
+                                      if key in registered and registered[key].resource.accounting == "task"
+                                      and amount > 0 and (not recovery or key in spec.resources)}
                     request.resource_quantities.update({key: str(value) for key, value in spec.resources.items()})
                     request.save(update_fields=["resource_quantities"])
                     payload = spec.model_dump(mode="json")
-                    reserve_resources(request.user, self.node, str(request.pk), payload["resources"])
+                    reserve_resources(
+                        request.user, self.node, str(request.pk), payload["resources"],
+                        enforce_quota=not recovery,
+                    )
                     if supported(self.node):
                         peer = prepare_identity(self.gateway, self.node, request.pk)
                         payload["extensions"][FEATURE] = peer.model_dump(mode="json")
@@ -234,7 +240,7 @@ class Reconciler:
                 workspace.dispatch_payload = payload
                 from tenon_control.core.nodes.capabilities import allocation_snapshot
 
-                workspace.allocations = allocation_snapshot(self.node, payload["gpus"])
+                workspace.allocations.update(allocation_snapshot(self.node, payload["gpus"]))
                 workspace.save(update_fields=["dispatch_payload", "allocations"])
         result = self.gateway.request(self.node, Operation.TASK_START, **payload)
         self.apply_status(TaskStatus.model_validate(result))

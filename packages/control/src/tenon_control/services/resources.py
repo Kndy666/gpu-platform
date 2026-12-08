@@ -223,23 +223,45 @@ def available_resources(node=None):
 
 
 @transaction.atomic
-def reserve_resources(owner, node, subject, quantities):
+def reserve_resources(owner, node, subject, quantities, *, enforce_quota=True):
     profile = UserProfile.objects.select_for_update().get(user=owner)
     node = ComputeNode.objects.select_for_update().get(pk=node.pk)
+    normalized = resource_reservation_plan(owner, node, subject, quantities, profile=profile if enforce_quota else None)
+    for key, amount in normalized.items():
+        ResourceReservation.objects.update_or_create(
+            owner=owner, subject=subject, resource_id=key, defaults={"node": node, "amount": amount}
+        )
+    ResourceReservation.objects.filter(owner=owner, subject=subject).exclude(
+        resource_id__in=normalized
+    ).delete()
+    return normalized
+
+
+def resource_reservation_plan(owner, node, subject, quantities, *, profile=None):
+    """Validate quantities and node capacity; a profile also applies member quotas."""
     if not node.enabled or node.maintenance or node.state != "online":
         problem("node_unavailable")
     capacities = {
         row.resource_id: row for row in NodeResource.objects.select_related("resource").filter(node=node)
     }
     constraints = allocation_constraints(node)
-    quotas = {row.resource_id: row.limit for row in ResourceQuota.objects.filter(group=owner.profile.group)}
-    from tenon_control.core.quotas.quantities import member_quantities
-
-    quotas.update(member_quantities(profile))
     from tenon_control.core.policies import SYSTEM_STORAGE, effective_policy
     from tenon_control.core.quotas.rules import quota_rules, resource_limit
-    policy = effective_policy(owner)
-    rules = quota_rules(node)
+    if profile is not None:
+        from tenon_control.core.quotas.quantities import member_quantities
+
+        quotas = {row.resource_id: row.limit for row in ResourceQuota.objects.filter(group_id=profile.group_id)}
+        quotas.update(member_quantities(profile))
+        policy = effective_policy(owner)
+        rules = quota_rules(node)
+    reservations = ResourceReservation.objects.filter(resource_id__in=quantities)
+    existing = {
+        row.resource_id: row for row in reservations.filter(owner=owner, subject=subject)
+    } if subject is not None else {}
+    node_totals = dict(
+        reservations.filter(node=node).order_by().values("resource_id").annotate(total=Sum("amount"))
+        .values_list("resource_id", "total")
+    )
     normalized = {}
     for key, value in quantities.items():
         if key not in capacities:
@@ -258,42 +280,37 @@ def reserve_resources(owner, node, subject, quantities):
         if definition.accounting != "task" or not definition.requestable:
             problem("resource_not_requestable", resource=key)
         amount = quantity(amount, None if definition.per_allocation else definition)
-        others = ResourceReservation.objects.filter(owner=owner, resource_id=key).exclude(subject=subject)
-        if definition.scope == "node":
-            others = others.filter(node=node)
-        used = others.aggregate(total=Sum("amount"))["total"] or Decimal(0)
-        limit = resource_limit(policy, key, rules=rules) if key in rules or key == SYSTEM_STORAGE else (
-            None if policy.unlimited else quotas.get(key, Decimal(0))
-        )
-        if limit is not None and used + amount > limit:
-            problem("resource_quota_exceeded", resource=key)
-        existing = ResourceReservation.objects.filter(owner=owner, subject=subject, resource_id=key).first()
-        if existing and existing.node_id != node.pk:
+        if profile is not None:
+            limit = resource_limit(policy, key, rules=rules) if key in rules or key == SYSTEM_STORAGE else (
+                None if policy.unlimited else quotas.get(key, Decimal(0))
+            )
+            if limit is not None:
+                others = reservations.filter(owner=owner, resource_id=key).exclude(subject=subject)
+                if definition.scope == "node":
+                    others = others.filter(node=node)
+                used = others.aggregate(total=Sum("amount"))["total"] or Decimal(0)
+                if used + amount > limit:
+                    problem("resource_quota_exceeded", resource=key)
+        current = existing.get(key)
+        if current and current.node_id != node.pk:
             problem("reservation_node_conflict")
-        previous = existing.amount if existing else Decimal(0)
-        node_reserved = ResourceReservation.objects.filter(node=node, resource_id=key).aggregate(
-            total=Sum("amount")
-        )["total"] or Decimal(0)
+        previous = current.amount if current else Decimal(0)
+        node_reserved = node_totals.get(key, Decimal(0))
         capacity = capacities[key]
         projected = max(capacity.used, node_reserved) + max(Decimal(0), amount - previous)
         fits = projected <= capacity.total
         if key == SYSTEM_STORAGE and (observation := storage.system_observations(node.pk).get(node.pk)):
             _, disk = observation
             locked_reservations = storage.reservations(node.pk, exclude=subject).get(node.pk, {})
-            locked_reservations[subject] = amount
             fits = storage.fresh(disk, node) and disk.healthy and (
-                storage.pending_gib(disk, locked_reservations) <= Decimal(disk.available_bytes) / storage.GIB
+                amount <= capacity.total
+                and storage.pending_gib(disk, locked_reservations) + max(
+                    Decimal(0), amount - disk.task_requests_gib.get(subject, 0)
+                ) <= Decimal(disk.available_bytes) / storage.GIB
             )
         if not fits:
             problem("node_capacity_exceeded", resource=key)
         normalized[key] = amount
-    for key, amount in normalized.items():
-        ResourceReservation.objects.update_or_create(
-            owner=owner, subject=subject, resource_id=key, defaults={"node": node, "amount": amount}
-        )
-    ResourceReservation.objects.filter(owner=owner, subject=subject).exclude(
-        resource_id__in=normalized
-    ).delete()
     return normalized
 
 

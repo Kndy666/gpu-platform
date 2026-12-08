@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { RefreshCw, Trash2, ChevronDown, ChevronUp, HardDrive } from "lucide-vue-next";
+import { RefreshCw, Trash2, RotateCcw, ChevronDown, ChevronUp, HardDrive } from "lucide-vue-next";
 import {
   api,
   type StoragePool,
@@ -38,6 +38,7 @@ interface NodeVolumeState {
 }
 
 const { t } = useI18n();
+const router = useRouter();
 const auth = useAuthStore();
 const locale = useLocaleStore();
 const notices = useNotificationsStore();
@@ -50,6 +51,10 @@ const loading = ref(true);
 const nodeVolumes = ref<Record<number, NodeVolumeState>>({});
 const deleteTarget = ref<VolumeItem | null>(null);
 const deleting = ref(false);
+const recoverTarget = ref<VolumeItem | null>(null);
+const recoverHours = ref(4);
+const recovering = ref(false);
+const recoverDurationOptions = [1, 2, 4, 8, 12, 24];
 
 function isSystemDisk(pool: StoragePool): boolean {
   return pool.kind === "system";
@@ -190,6 +195,26 @@ function toggleNodeVolumes(nodeId: number) {
   st.open = !st.open;
   if (st.open && !st.loaded) {
     void loadNodeVolumes(nodeId, 1, 1);
+  }
+}
+
+function openRecoverDialog(vol: VolumeItem) {
+  recoverTarget.value = vol;
+  recoverHours.value = 4;
+}
+
+async function confirmRecover() {
+  if (!recoverTarget.value) return;
+  recovering.value = true;
+  try {
+    const task = await api.recoverVolume(recoverTarget.value.id, recoverHours.value);
+    notices.pushToast({ level: "success", title: t("admin.volumeRecoverStarted"), seconds: 5 });
+    recoverTarget.value = null;
+    await router.push(`/tasks/${task.id}`);
+  } catch (err) {
+    notices.pushToast({ level: "error", title: err instanceof ApiError ? err.message : t("app.loadError"), seconds: 6 });
+  } finally {
+    recovering.value = false;
   }
 }
 
@@ -464,16 +489,27 @@ useAutoRefresh(() => loadPools(true), 20000);
                         />
                       </td>
                       <td class="text-end">
-                        <button
-                          type="button"
-                          class="btn btn-danger btn-sm"
-                          :disabled="vol.busy || vol.state === 'deleting'"
-                          :title="vol.busy ? t('admin.volumeBusyHint') : undefined"
-                          @click="deleteTarget = vol"
-                        >
-                          <Trash2 class="size-3.5" aria-hidden="true" />
-                          {{ t("admin.deleteVolume") }}
-                        </button>
+                        <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                          <button
+                            v-if="vol.kind === 'work' && vol.can_recover"
+                            type="button"
+                            class="btn btn-secondary btn-sm"
+                            @click="openRecoverDialog(vol)"
+                          >
+                            <RotateCcw class="size-3.5" aria-hidden="true" />
+                            {{ t("admin.recoverVolume") }}
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-danger btn-sm"
+                            :disabled="vol.busy || vol.state === 'deleting'"
+                            :title="vol.busy ? t('admin.volumeBusyHint') : undefined"
+                            @click="deleteTarget = vol"
+                          >
+                            <Trash2 class="size-3.5" aria-hidden="true" />
+                            {{ t("admin.deleteVolume") }}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   </tbody>
@@ -509,6 +545,35 @@ useAutoRefresh(() => loadPools(true), 20000);
         </div>
       </section>
     </div>
+
+    <ConfirmDialog
+      :open="recoverTarget !== null"
+      :title="t('admin.recoverVolumeTitle')"
+      :message="
+        recoverTarget
+          ? t('admin.recoverVolumeBody', {
+              node: recoverTarget.node_name,
+              user: recoverTarget.username,
+              size: compactNumber(recoverTarget.size_gib),
+            })
+          : ''
+      "
+      :confirm-label="t('admin.recoverVolumeConfirm')"
+      :busy="recovering"
+      @update:open="!$event && (recoverTarget = null)"
+      @confirm="confirmRecover"
+    >
+      <div class="mt-4">
+        <label for="recover-duration" class="mb-1.5 block text-xs font-medium text-body">
+          {{ t("admin.recoverVolumeDuration") }}
+        </label>
+        <select id="recover-duration" v-model.number="recoverHours" class="field-input tabular-nums">
+          <option v-for="hours in recoverDurationOptions" :key="hours" :value="hours">
+            {{ t("admin.recoverVolumeHours", { hours }) }}
+          </option>
+        </select>
+      </div>
+    </ConfirmDialog>
 
     <ConfirmDialog
       :open="deleteTarget !== null"

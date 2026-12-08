@@ -74,6 +74,7 @@ ROUTES = [
     ("builds/<uuid:pk>", api.build, "Read build status and logs", None),
     ("volumes", api.volumes, "List your data volumes", None),
     ("volumes/<uuid:pk>", api.volume, "Read or delete an idle volume", None),
+    ("volumes/<uuid:pk>/recover", api.volume_recover, "Start a recovery environment for a retained work volume", "VolumeRecoveryRequest"),
     ("datasets", api.datasets, "Browse shared datasets", None),
     ("datasets/download", api.download, "Download a shared dataset file", None),
     ("admin/overview", api.overview, "Management counts", None),

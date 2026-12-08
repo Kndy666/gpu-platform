@@ -1893,3 +1893,30 @@ msgstr "源任务"
 
 msgid "Title"
 msgstr "标题"
+
+msgid "Only retained work volumes with a usable storage attachment can be recovered."
+msgstr "只有具备有效存储挂载信息的保留工作卷可以恢复。"
+
+msgid "This server has no ready image for recovery. Make a shared image available and try again."
+msgstr "此服务器没有可用于恢复的就绪镜像。请先准备一个共享镜像，再重试。"
+
+msgid "Choose a recovery duration from 1 to 24 hours."
+msgstr "请选择 1 到 24 小时的恢复时长。"
+
+msgid "There is too little space to prepare the home volume on this server."
+msgstr "此服务器没有足够的空间准备个人卷。"
+
+msgid "The server is checking whether this volume has backing storage."
+msgstr "服务器正在检查此卷是否已分配后端存储。"
+
+msgid "Start work volume recovery"
+msgstr "启动工作卷恢复"
+
+msgid "Work volume recovery requested"
+msgstr "已发起工作卷恢复"
+
+msgid "An administrator created a recovery environment for your work volume. Open the task for SSH connection details."
+msgstr "管理员已为你的工作卷创建恢复环境。打开任务查看 SSH 连接信息。"
+
+msgid "Recovery for work volume %(volume)s (task %(task)s)"
+msgstr "恢复工作卷 %(volume)s（原任务 %(task)s）"

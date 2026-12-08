@@ -44,6 +44,7 @@ ACTION_LABELS = {
     "volume_deleted": tr("Volume deleted"),
     "volume_delete_requested": tr("Delete volume"),
     "volume_deletion_notice": tr("Work volume expiry reminder"),
+    "volume_recovered": tr("Start work volume recovery"),
     "ssh_key_add": tr("Add SSH key"),
     "ssh_key_disable": tr("Disable SSH key"),
     "ssh_key_enable": tr("Enable SSH key"),

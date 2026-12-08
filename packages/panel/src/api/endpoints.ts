@@ -502,6 +502,7 @@ export interface VolumeItem {
   deletion_error: string;
   created_at: string;
   busy: boolean;
+  can_recover?: boolean;
 }
 
 export interface SystemVolumeItem {
@@ -926,6 +927,13 @@ export const api = {
   },
   deleteVolume(id: string) {
     return apiRequest<VolumeItem>(`/volumes/${id}`, { method: "DELETE", idempotencyKey: createIdempotencyKey() });
+  },
+  recoverVolume(id: string, duration_hours = 4) {
+    return apiRequest<TaskItem>(`/volumes/${id}/recover`, {
+      method: "POST",
+      body: { duration_hours },
+      idempotencyKey: createIdempotencyKey(),
+    });
   },
   listManagedImages(query: { node?: number | string; page?: number; page_size?: number }) {
     return apiRequest<PageResult<ImageItem> & { summary?: Record<string, unknown> }>("/admin/images", { query });

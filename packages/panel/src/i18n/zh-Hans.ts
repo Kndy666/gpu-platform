@@ -672,6 +672,13 @@ export default {
     deleteVolumeBody: "删除后，数据卷内的所有文件将被永久清除且无法恢复。仅支持删除空闲状态的数据卷。",
     volumeBusyHint: "请先停止正在使用此数据卷的任务，等待资源释放后再删除。",
     volumeDeleting: "已安排删除数据卷。",
+    recoverVolume: "恢复数据",
+    recoverVolumeTitle: "启动工作卷恢复环境",
+    recoverVolumeBody: "将在 {node} 上为 {user} 启动一个无 GPU 的轻量开发环境（2 核 CPU、4 GiB 内存），直接把此 {size} GiB 工作卷挂载到 /workspace。原用户和管理员均可 SSH 登录拷出数据。",
+    recoverVolumeDuration: "运行时长",
+    recoverVolumeHours: "{hours} 小时",
+    recoverVolumeConfirm: "启动恢复环境",
+    volumeRecoverStarted: "恢复环境已启动。",
 
     managedImagesTitle: "镜像管理",
     managedImagesSubtitle: "查看和管理全集群各节点上的共享镜像与私有镜像。",

@@ -894,6 +894,10 @@ class VolumeData(OpenData):
     busy: bool
 
 
+class AdminVolumeData(VolumeData):
+    can_recover: bool
+
+
 class SystemVolumeData(Input):
     id: UUID
     kind: Literal["system"]
@@ -915,7 +919,7 @@ class SystemVolumeData(Input):
 
 class StorageData(Input):
     pools: list[StorageDiskData]
-    volumes: Page[VolumeData]
+    volumes: Page[AdminVolumeData]
     system_volumes: Page[SystemVolumeData]
 
 
@@ -1121,6 +1125,10 @@ class ShortenRequest(Input):
     ends_at: datetime
 
 
+class VolumeRecoveryRequest(Input):
+    duration_hours: Annotated[int, Field(strict=True, ge=1, le=24)] = 4
+
+
 class RemindersRequest(Input):
     shown: list[int] = Field(default_factory=list)
 
@@ -1317,6 +1325,7 @@ class UsageHistoryData(Input):
 MODELS: dict[str, type[BaseModel]] = {
     "SessionRequest": SessionRequest,
     "ShortenRequest": ShortenRequest,
+    "VolumeRecoveryRequest": VolumeRecoveryRequest,
     "RemindersRequest": RemindersRequest,
     "NoticeRequest": NoticeRequest,
     "NoticeStopRequest": NoticeStopRequest,
