@@ -3,6 +3,7 @@ import json
 import logging
 import re
 import subprocess
+from collections import defaultdict
 from datetime import datetime, timezone
 from decimal import Decimal
 from time import monotonic
@@ -273,9 +274,18 @@ class Module(Runtime):
             del record["preparing"]
             self.save(task_id, record)
         task = TaskSpec.model_validate(record["task"])
+        name = name_for(task_id)
+        pods = self.client.list("pods", "tenon.dev/task-key=" + name)
+        workload = self.client.get("Job" if task.kind == "batch" else "Pod", name)
+        status = self._observed_status(record, task, pods, workload)
+        if status.state == "running":
+            self._set_service_port(status, self.client.get("Service", name))
+        self._save_status(record, status)
+        return status
+
+    def _observed_status(self, record, task, pods, workload):
+        task_id = task.id
         state, started_at = record.get("state", "queued"), record.get("started_at")
-        pods = self.client.list("pods", "tenon.dev/task-key=" + name_for(task_id))
-        workload = self.client.get("Job" if task.kind == "batch" else "Pod", name_for(task_id))
         if workload is None:
             status = TaskStatus(
                 id=task_id,
@@ -318,20 +328,22 @@ class Module(Runtime):
                         status.started_at = datetime.now(timezone.utc)
                 elif status.state == "queued" and not pod.get("spec", {}).get("schedulingGates"):
                     status.state = "starting"
+        return status
+
+    def _set_service_port(self, status, service):
+        if service:
+            self.client.check_owner(service, status.id)
+            status.port = service.get("spec", {}).get("ports", [{}])[0].get("nodePort")
+
+    def _save_status(self, record, status):
         if status.state not in ACTIVE_STATES:
             record["terminal"] = status.model_dump(mode="json")
-            self.save(task_id, record)
-        elif status.state != state:
+            self.save(status.id, record)
+        elif status.state != record.get("state", "queued"):
             record["state"] = status.state
             if status.started_at is not None:
                 record["started_at"] = status.started_at.isoformat()
-            self.save(task_id, record)
-        if status.state == "running":
-            service = self.client.get("Service", name_for(task_id))
-            if service:
-                self.client.check_owner(service, task_id)
-                status.port = service.get("spec", {}).get("ports", [{}])[0].get("nodePort")
-        return status
+            self.save(status.id, record)
 
     def stop(self, task_id):
         record = self.read(task_id)
@@ -396,12 +408,53 @@ class Module(Runtime):
         return None
 
     def list_tasks(self):
-        result = []
+        return self._observe_tasks()[0]
+
+    def _observe_tasks(self):
+        tasks = []
+        pending = []
         for path in self.root.glob("*.json"):
             record = json.loads(path.read_text())
-            if not record.get("acknowledged"):
-                result.append(self.status(record["task"]["id"]))
-        return result
+            if record.get("acknowledged"):
+                continue
+            if record.get("stopping") or (record.get("preparing") and not record.get("submission_attempted")):
+                tasks.append(self.status(record["task"]["id"]))
+            elif record.get("terminal"):
+                tasks.append(TaskStatus.model_validate(record["terminal"]))
+            else:
+                pending.append((record, TaskSpec.model_validate(record["task"])))
+        if not pending and all(task.state not in ACTIVE_STATES for task in tasks):
+            return tasks, []
+
+        # Include same-name replacements even when they lack Tenon labels, so ownership is checked.
+        pods = self.client.list("pods")
+        if not pending:
+            return tasks, pods
+        services = {obj["metadata"]["name"]: obj for obj in self.client.list("services")}
+        jobs = {}
+        if any(task.kind == "batch" for _, task in pending):
+            jobs = {obj["metadata"]["name"]: obj for obj in self.client.list("jobs")}
+        pods_by_name = {}
+        pods_by_task = defaultdict(list)
+        for pod in pods:
+            metadata = pod["metadata"]
+            pods_by_name[metadata["name"]] = pod
+            if task_key := metadata.get("labels", {}).get("tenon.dev/task-key"):
+                pods_by_task[task_key].append(pod)
+
+        observed = []
+        for record, task in pending:
+            name = name_for(task.id)
+            workload = (jobs if task.kind == "batch" else pods_by_name).get(name)
+            status = self._observed_status(record, task, pods_by_task.get(name, []), workload)
+            if status.state == "running":
+                self._set_service_port(status, services.get(name))
+            observed.append((record, status))
+        # Validate the entire batch before recording state transitions.
+        for record, status in observed:
+            self._save_status(record, status)
+            tasks.append(status)
+        return tasks, pods
 
     def acknowledge(self, task_id):
         record = self.read(task_id)
@@ -438,15 +491,19 @@ class Module(Runtime):
                 self.save(record["task"]["id"], record)
 
     def resources(self):
+        return self.observe()[1]
+
+    def observe(self) -> tuple[list[TaskStatus], ResourceUsage]:
         nodes = self.client.list("nodes")
         total = self.capacity(nodes)
-        tasks = [task for task in self.list_tasks() if task.state in ACTIVE_STATES]
-        used = {key: sum(task.usage.get(key, 0) for task in tasks) for key in total}
-        requests = {task.id: task.usage.get(SYSTEM_STORAGE, DEFAULT_SYSTEM_STORAGE) for task in tasks}
+        tasks, pods = self._observe_tasks()
+        active = [task for task in tasks if task.state in ACTIVE_STATES]
+        used = {key: sum(task.usage.get(key, 0) for task in active) for key in total}
+        requests = {task.id: task.usage.get(SYSTEM_STORAGE, DEFAULT_SYSTEM_STORAGE) for task in active}
         used[SYSTEM_STORAGE] = sum(requests.values())
-        disk = system_disk_sample(self.client, nodes, total[SYSTEM_STORAGE], requests)
+        disk = system_disk_sample(self.client, nodes, total[SYSTEM_STORAGE], requests, pods=pods)
         total[SYSTEM_STORAGE] = used[SYSTEM_STORAGE] + (Decimal(disk.available_bytes) / GIB if disk else 0)
-        return ResourceUsage(total=total, used=used, system_disk=disk)
+        return tasks, ResourceUsage(total=total, used=used, system_disk=disk)
 
     def expire(self, now):
         ended = []

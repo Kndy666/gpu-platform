@@ -41,9 +41,11 @@ def task_usage(summary, pods, requests):
     identifiers = {}
     for pod in pods:
         meta = pod["metadata"]
+        labels = meta.get("labels", {})
         task = meta.get("annotations", {}).get("tenon.dev/task")
         identifier = meta.get("uid")
-        if identifier and task in requests and meta.get("labels", {}).get("tenon.dev/task-key") == name_for(task):
+        if (identifier and task in requests and labels.get("app.kubernetes.io/managed-by") == "tenon"
+                and labels.get("tenon.dev/task-key") == name_for(task)):
             identifiers[identifier] = task
     usage: dict[str, int] = {}
     for stats in summary.get("pods", []):
@@ -54,7 +56,7 @@ def task_usage(summary, pods, requests):
     return usage
 
 
-def sample(client, nodes, allocatable, requests):
+def sample(client, nodes, allocatable, requests, *, pods=None):
     if len(nodes) != 1 or not nodes[0].get("metadata", {}).get("name"):
         return None
     node = nodes[0]
@@ -66,7 +68,9 @@ def sample(client, nodes, allocatable, requests):
             (condition["type"], condition["status"]) in {("Ready", "False"), ("Ready", "Unknown"), ("DiskPressure", "True")}
             for condition in node["status"].get("conditions", [])
         )
-        usage = task_usage(summary, client.list("pods", "app.kubernetes.io/managed-by=tenon"), requests) if requests else {}
+        if requests and pods is None:
+            pods = client.list("pods", "app.kubernetes.io/managed-by=tenon")
+        usage = task_usage(summary, pods, requests) if requests else {}
         outstanding = sum(max(0, int(size * GIB) - usage.get(task, 0)) for task, size in requests.items())
         allocatable_bytes = int(allocatable * GIB)
         reserved = sum(int(size * GIB) for size in requests.values())

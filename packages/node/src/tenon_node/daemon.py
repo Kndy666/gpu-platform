@@ -9,17 +9,13 @@ import socket
 import socketserver
 import threading
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import yaml
-
-from tenon_contracts.config import HostConfig, TenonConfig
 from tenon_contracts.messages import Command, Operation, Reply, encode_message, read_message
 from tenon_contracts.texts import Message
 
-from .commands import NodeEngine
-from .datasets import Datasets
-from .events import Events
-from .slots import load_slots
+if TYPE_CHECKING:
+    from .commands import NodeEngine
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +34,9 @@ class Handler(socketserver.StreamRequestHandler):
         replied = False
         try:
             message = read_message(self.rfile)
-            if message.get("channel") == "stream":
+            if message.get("channel") == "ping":
+                self.wfile.write(encode_message(Reply(id="ping", ok=True)))
+            elif message.get("channel") == "stream":
                 identity = message["stream_id"]
                 streams = self.server.engine.streams
                 if message["direction"] == "upload":
@@ -78,7 +76,7 @@ class Handler(socketserver.StreamRequestHandler):
 class Server(socketserver.ThreadingUnixStreamServer):
     daemon_threads = True
 
-    def __init__(self, path: Path, engine: NodeEngine, socket_group: int | None = None):
+    def __init__(self, path: Path, engine: "NodeEngine", socket_group: int | None = None):
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():
             with socket.socket(socket.AF_UNIX) as probe:
@@ -111,6 +109,15 @@ def merge(base, override):
 
 
 def configured_engine(config_path: Path, host_name: str):
+    import yaml
+
+    from tenon_contracts.config import HostConfig, TenonConfig
+
+    from .commands import NodeEngine
+    from .datasets import Datasets
+    from .events import Events
+    from .slots import load_slots
+
     data = yaml.safe_load(config_path.read_text())
     config = TenonConfig.model_validate(data)
     host = HostConfig.model_validate(merge(data.get("defaults", {}), data["hosts"][host_name]))
@@ -128,17 +135,27 @@ def configured_engine(config_path: Path, host_name: str):
     return NodeEngine(host_name, host.architecture, slots, directory, features, datasets), host
 
 
-def status(path: str):
+def exchange(path: str, message: bytes, timeout: float) -> Reply:
     with socket.socket(socket.AF_UNIX) as connection:
-        connection.settimeout(15)
+        connection.settimeout(timeout)
         connection.connect(path)
-        command = Command(operation=Operation.STATUS)
-        connection.sendall(encode_message(command))
+        connection.sendall(message)
         with connection.makefile("rb") as stream:
-            reply = Reply.model_validate(read_message(stream))
-        if not reply.ok or reply.id != command.id:
-            raise RuntimeError("node status request failed")
-        return reply.data
+            return Reply.model_validate(read_message(stream))
+
+
+def status(path: str):
+    command = Command(operation=Operation.STATUS)
+    reply = exchange(path, encode_message(command), timeout=15)
+    if not reply.ok or reply.id != command.id:
+        raise RuntimeError("node status request failed")
+    return reply.data
+
+
+def ping(path: str):
+    reply = exchange(path, b'{"channel":"ping"}\n', timeout=2)
+    if not reply.ok or reply.id != "ping":
+        raise RuntimeError("unexpected reply")
 
 
 def main(argv=None):
@@ -155,10 +172,18 @@ def main(argv=None):
     inspect = commands.add_parser("status")
     inspect.add_argument("--socket", default="/var/lib/tenon/node.sock")
     inspect.add_argument("--json", action="store_true")
+    probe = commands.add_parser("ping")
+    probe.add_argument("--socket", default="/var/lib/tenon/node.sock")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO)
     if args.command == "status":
         print(json.dumps(status(args.socket)))
+        return
+    if args.command == "ping":
+        try:
+            ping(args.socket)
+        except (OSError, ValueError, RuntimeError) as exc:
+            probe.exit(1, f"Node ping failed ({exc})\n")
         return
     engine, host = configured_engine(args.config, args.host)
     path = Path(args.socket or host.parameters.get("socket_path", str(engine.directory / "node.sock")))

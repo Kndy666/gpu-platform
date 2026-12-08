@@ -32,7 +32,12 @@ class Cluster:
             return [{"metadata": {"name": "local"}, "status": {"allocatable": {
                 "cpu": "8000m", "memory": "16Gi", "ephemeral-storage": "64Gi",
             }}}]
-        return [obj for (kind, _), obj in self.objects.items() if kind == "Pod"]
+        resource_kind = resource.lower().removesuffix("s")
+        objects = [obj for (kind, _), obj in self.objects.items() if kind.lower() == resource_kind]
+        if selector:
+            label, value = selector.split("=", 1)
+            objects = [obj for obj in objects if obj["metadata"].get("labels", {}).get(label) == value]
+        return objects
 
     def stats_summary(self, node):
         return {"node": {"fs": {"capacityBytes": 80 * 2**30, "availableBytes": 60 * 2**30,

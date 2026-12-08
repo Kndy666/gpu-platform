@@ -44,9 +44,10 @@ class Client:
         return result.stdout
 
     def list(self, resource, selector=None):
-        return (self.call("get", resource, "-o", "json", *(["-l", selector] if selector else [])) or {}).get(
-            "items", []
-        )
+        result = self.call("get", resource, "-o", "json", *(["-l", selector] if selector else []))
+        if not isinstance(result, dict) or not isinstance(result.get("items"), list):
+            raise ValueError("runtime.invalid_resource_list")
+        return result["items"]
 
     def stats_summary(self, node):
         return self.call("get", "--raw", f"/api/v1/nodes/{node}/proxy/stats/summary", "--request-timeout=5s")

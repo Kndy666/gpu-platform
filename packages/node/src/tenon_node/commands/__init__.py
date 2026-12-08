@@ -118,12 +118,15 @@ class NodeEngine:
         self.require_feature("dataset_sync")
         self.dataset_service().receive_file(payload["session_id"], payload["path"], payload["offset"], chunks)
 
-    def usage(self):
-        return ResourceUsage.combine(
+    def usage(self, runtime_usage: ResourceUsage | None = None):
+        if runtime_usage is None:
+            runtime_usage = self.slot("runtime").resources()
+        other_usage = (
             self.slots[name].resources()
-            for name in ("runtime", "storage", "registry", "gpu")
+            for name in ("storage", "registry", "gpu")
             if name in self.slots
         )
+        return ResourceUsage.combine([runtime_usage, *other_usage])
 
     def capabilities(self):
         return CapabilityReport(
@@ -138,13 +141,14 @@ class NodeEngine:
         )
 
     def report(self):
-        tasks = {task.id: task for task in self.slot("runtime").list_tasks()}
+        runtime_tasks, runtime_usage = self.slot("runtime").observe()
+        tasks = {task.id: task for task in runtime_tasks}
         tasks.update({
             task_id: TaskStatus.model_validate(status)
             for task_id, status in self.state["terminal_tasks"].items()
             if task_id in self.state["tasks"]
         })
-        usage = self.usage()
+        usage = self.usage(runtime_usage)
         metrics = self.slots["metrics"].sample() if "metrics" in self.slots else {}
         return NodeReport(
             node_id=self.node_id,
@@ -268,8 +272,13 @@ class NodeEngine:
         with self.lock:
             runtime = self.slot("runtime")
             specs = [TaskSpec.model_validate(value) for value in self.state["tasks"].values()]
+            now = datetime.now(timezone.utc)
+            stopped = {status.id: status for status in stop_expired(self.stop, specs, now)}
+            # Runtime expiry also covers its own durable records after an interrupted dispatch.
+            stopped.update((status.id, status) for status in runtime.expire(now))
+            tasks = {status.id: status for status in runtime.list_tasks()}
             for spec in specs:
-                if not spec.gpus or "gpu" not in self.slots:
+                if not spec.gpus or "gpu" not in self.slots or spec.id in stopped:
                     continue
                 if spec.id not in self.state["allocations"]:
                     recovered = self.slot("gpu").lookup(spec.id)
@@ -278,7 +287,8 @@ class NodeEngine:
                     self.state["allocations"][spec.id] = recovered.id
                     self.save()
                 try:
-                    status = runtime.status(spec.id)
+                    # An omitted task may already be acknowledged or have no runtime record.
+                    status = tasks.get(spec.id) or runtime.status(spec.id)
                 except SlotError as exc:
                     if exc.message.code != "task.unavailable":
                         raise
@@ -286,10 +296,7 @@ class NodeEngine:
                 else:
                     if status.state in ACTIVE_STATES:
                         self.slot("gpu").reconcile(spec.id)
-            stopped = stop_expired(self.stop, specs, datetime.now(timezone.utc))
-            # Runtime expiry also covers its own durable records after an interrupted dispatch.
-            stopped.extend(runtime.expire(datetime.now(timezone.utc)))
-            for status in [*stopped, *runtime.list_tasks()]:
+            for status in (stopped | tasks).values():
                 if status.state not in ACTIVE_STATES:
                     self.stop(status.id)
             for build_id in list(self.state["build_cleanup"]):

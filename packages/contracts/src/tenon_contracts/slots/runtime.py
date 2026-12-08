@@ -55,6 +55,10 @@ class Runtime(Module, ABC):
     @abstractmethod
     def resources(self) -> ResourceUsage: ...
 
+    def observe(self) -> tuple[list[TaskStatus], ResourceUsage]:
+        """Collect task statuses and resource usage together, sharing backend reads where possible."""
+        return self.list_tasks(), self.resources()
+
     @abstractmethod
     def snapshot(self, task_id: str, owner: str) -> Snapshot: ...
 

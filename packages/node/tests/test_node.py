@@ -63,6 +63,9 @@ class Runtime:
     def resources(self):
         return ResourceUsage(total={"arbitrary.capacity": 8}, used={"arbitrary.capacity": 1})
 
+    def observe(self):
+        return self.list_tasks(), self.resources()
+
     def images(self):
         return [
             Image(

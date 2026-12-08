@@ -91,13 +91,14 @@ def render_compose(config: TenonConfig, name: str, modules: dict[str, SelectedMo
         if host.features.public_datasets:
             datasets = host.parameters.get("datasets", "/data/datasets")
             node["volumes"].append(f"{datasets}:{datasets}")
+        node_state = Path(host.parameters.get("state_directory", state))
+        socket_path = str(Path(host.parameters.get("socket_path", node_state / "node.sock")))
         services["node"] = {
             **node, "image": config.cluster.node_image,
             "privileged": True, "network_mode": "host", "pid": "host",
             "command": ["python", "-m", "tenon_node.daemon", "serve", "--host", name,
-                        "--config", "/etc/tenon/tenon.yaml"],
-            "healthcheck": {"test": ["CMD", "python", "-m", "tenon_node.daemon", "status", "--json",
-                                     "--socket", f"{state}/node.sock"],
+                        "--config", "/etc/tenon/tenon.yaml", "--socket", socket_path],
+            "healthcheck": {"test": ["CMD", "python", "-m", "tenon_node.daemon", "ping", "--socket", socket_path],
                             "interval": "30s", "timeout": "5s", "retries": 3},
         }
     document: dict[str, Any] = {"name": f"tenon-{name}", "services": services}
