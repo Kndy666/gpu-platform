@@ -34,7 +34,7 @@ class Links:
             request__status="running", cleanup_complete=False, node_port__isnull=False,
             stop_requested=False, ended_at__isnull=True,
         )
-        workspaces = list(eligible.select_related("request__node"))
+        workspaces = list(eligible.select_related("request__node", "request__user"))
         wanted = {str(row.pk) for row in workspaces}
         for key in set(self.active) - wanted:
             self.remove(key)
@@ -58,7 +58,8 @@ class Links:
                 address = entry.open(key, workspace.request.login_user, forward, workspace.ssh_port)
                 updated = eligible.filter(
                     pk=workspace.pk, request__node__name=node.name, node_port=workspace.node_port,
-                    ssh_port=workspace.ssh_port, request__login_user=workspace.request.login_user,
+                    ssh_port=workspace.ssh_port, request__login_name=workspace.request.login_name,
+                    request__user__username=workspace.request.user.username,
                 ).update(connection=address.model_dump(mode="json"))
                 if updated:
                     self.active[key] = Route(entry, stack, signature)

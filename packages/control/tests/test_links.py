@@ -59,7 +59,12 @@ def row(pk, node="available"):
         enabled=True,
         node_port=30000 + pk,
         ssh_port=31000 + pk,
-        request=SimpleNamespace(node=SimpleNamespace(name=node), login_user="member"),
+        request=SimpleNamespace(
+            node=SimpleNamespace(name=node),
+            login_name="member",
+            login_user="member",
+            user=SimpleNamespace(username="member"),
+        ),
     )
 
 
