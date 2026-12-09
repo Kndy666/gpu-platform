@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import SwitchToggle from "@/components/ui/SwitchToggle.vue";
+import HelpTip from "@/components/ui/HelpTip.vue";
 import { cleanDecimal, unitSuffix } from "@/lib/format";
 
 export interface QuotaResourceDef {
@@ -109,9 +110,12 @@ function updatePerAlloc(key: string, value: string) {
       </div>
 
       <div>
-        <label :for="`${idPrefix || 'quota'}-home`" class="mb-1 block text-xs font-medium text-body">
-          {{ t("admin.homeQuota") }}
-        </label>
+        <div class="mb-1 flex items-center gap-1.5">
+          <label :for="`${idPrefix || 'quota'}-home`" class="block text-xs font-medium text-body">
+            {{ t("admin.homeQuota") }}
+          </label>
+          <HelpTip :text="t('admin.homeQuotaHint')" :label="t('admin.homeQuota')" />
+        </div>
         <input
           :id="`${idPrefix || 'quota'}-home`"
           type="number"
@@ -122,7 +126,6 @@ function updatePerAlloc(key: string, value: string) {
           :value="modelValue.home_size_gib"
           @input="update('home_size_gib', Number(($event.target as HTMLInputElement).value))"
         />
-        <p class="mt-1 text-xs text-muted">{{ t("admin.homeQuotaHint") }}</p>
       </div>
 
       <div>
