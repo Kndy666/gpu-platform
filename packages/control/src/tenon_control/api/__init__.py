@@ -180,6 +180,7 @@ OPERATION_RESPONSES = {
     "review": Envelope[TaskData],
     "volume_recover": Envelope[TaskData],
     "volume_resize": Envelope[schemas.AdminVolumeData],
+    "volume_usage": Envelope[schemas.VolumeUsageData],
     "inbox_list": Envelope[Page[schemas.InboxItem]],
     "inbox_detail": Envelope[schemas.InboxItem],
     "inbox_read": Envelope[schemas.InboxItem],

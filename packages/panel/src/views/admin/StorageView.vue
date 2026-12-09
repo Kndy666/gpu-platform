@@ -7,6 +7,7 @@ import {
   api,
   type StoragePool,
   type VolumeItem,
+  type VolumeUsage,
   type SystemVolumeItem,
   type ServerNode,
 } from "@/api/endpoints";
@@ -60,6 +61,24 @@ const resizeTarget = ref<VolumeItem | null>(null);
 const resizeSizeGib = ref(50);
 const resizing = ref(false);
 const resizeFormError = ref("");
+const resizeUsage = ref<VolumeUsage | null>(null);
+const resizeUsageLoading = ref(false);
+let resizeUsageSeq = 0;
+
+const resizeUsagePercent = computed(() => {
+  if (!resizeTarget.value || !resizeUsage.value || resizeUsage.value.used_bytes == null) return 0;
+  const totalBytes = resizeUsage.value.capacity_bytes || resizeTarget.value.size_gib * 1024 ** 3;
+  if (!totalBytes) return 0;
+  return Math.min(100, (resizeUsage.value.used_bytes / totalBytes) * 100);
+});
+
+const resizeBelowRecommended = computed(() => {
+  if (!resizeTarget.value || !resizeUsage.value?.available || resizeUsage.value.recommended_min_gib == null) {
+    return false;
+  }
+  const val = Number(resizeSizeGib.value);
+  return Number.isInteger(val) && val >= 1 && val < resizeTarget.value.size_gib && val < resizeUsage.value.recommended_min_gib;
+});
 
 const canSubmitResize = computed(() => {
   if (!resizeTarget.value || resizing.value) return false;
@@ -220,6 +239,34 @@ function openResizeDialog(vol: VolumeItem) {
   resizeTarget.value = vol;
   resizeSizeGib.value = vol.size_gib;
   resizeFormError.value = "";
+  resizeUsage.value = null;
+  resizeUsageLoading.value = true;
+  const seq = ++resizeUsageSeq;
+  void api
+    .getVolumeUsage(vol.id)
+    .then((usage) => {
+      if (seq === resizeUsageSeq && resizeTarget.value?.id === vol.id) {
+        resizeUsage.value = usage;
+      }
+    })
+    .catch(() => {
+      if (seq === resizeUsageSeq && resizeTarget.value?.id === vol.id) {
+        resizeUsage.value = {
+          used_bytes: null,
+          capacity_bytes: null,
+          available_bytes: null,
+          recommended_min_gib: null,
+          provisioned: false,
+          mounted: false,
+          available: false,
+        };
+      }
+    })
+    .finally(() => {
+      if (seq === resizeUsageSeq) {
+        resizeUsageLoading.value = false;
+      }
+    });
 }
 
 async function confirmResize() {
@@ -660,6 +707,34 @@ useAutoRefresh(() => loadPools(true), 20000);
           }}
         </p>
 
+        <div
+          v-if="resizeTarget"
+          class="space-y-2 rounded-lg border border-border-subtle bg-canvas/70 px-3.5 py-2.5 text-xs"
+          data-testid="resize-usage-panel"
+        >
+          <p v-if="resizeUsageLoading" class="text-muted">
+            {{ t("admin.resizeUsageLoading") }}
+          </p>
+          <template v-else-if="resizeUsage?.available && resizeUsage.provisioned && resizeUsage.used_bytes != null">
+            <div class="flex items-baseline justify-between gap-2 tabular-nums">
+              <span class="text-muted">{{ t("admin.resizeCurrentUsage") }}</span>
+              <span class="font-medium text-ink">
+                {{ formatBytes(resizeUsage.used_bytes) }} / {{ compactNumber(resizeTarget.size_gib) }} GiB
+              </span>
+            </div>
+            <MetricBar :percent="resizeUsagePercent" :tone="resizeUsagePercent > 85 ? 'warn' : 'accent'" />
+            <p v-if="resizeUsage.recommended_min_gib != null" class="text-muted tabular-nums">
+              {{ t("admin.resizeRecommendedMin", { min: compactNumber(resizeUsage.recommended_min_gib) }) }}
+            </p>
+          </template>
+          <p v-else-if="resizeUsage?.available && !resizeUsage.provisioned" class="text-muted">
+            {{ t("admin.resizeUsageEmpty") }}
+          </p>
+          <p v-else class="text-muted">
+            {{ t("admin.resizeUsageUnavailable") }}
+          </p>
+        </div>
+
         <div>
           <label for="resize-volume-gib" class="mb-1.5 block text-xs font-medium text-body">
             {{ t("admin.resizeVolumeTarget") }}
@@ -674,7 +749,18 @@ useAutoRefresh(() => loadPools(true), 20000);
             class="field-input tabular-nums"
           />
           <p
-            v-if="resizeTarget && Number.isInteger(resizeSizeGib) && resizeSizeGib > resizeTarget.size_gib"
+            v-if="resizeBelowRecommended && resizeUsage?.recommended_min_gib != null"
+            class="mt-1.5 text-xs text-warn leading-relaxed"
+            data-testid="resize-below-min-warning"
+          >
+            {{
+              t("admin.resizeBelowMinWarning", {
+                min: compactNumber(resizeUsage.recommended_min_gib),
+              })
+            }}
+          </p>
+          <p
+            v-else-if="resizeTarget && Number.isInteger(resizeSizeGib) && resizeSizeGib > resizeTarget.size_gib"
             class="mt-1.5 text-xs text-muted leading-relaxed"
           >
             {{

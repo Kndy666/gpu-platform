@@ -37,6 +37,7 @@ class Operation(str, Enum):
     PEER_REJECT = "peer.reject"
     STORAGE_PREPARE = "storage.prepare"
     STORAGE_RESIZE = "storage.resize"
+    STORAGE_USAGE = "storage.usage"
     STORAGE_DELETE = "storage.delete"
     STORAGE_DISCARD_UNBOUND = "storage.discard_unbound"
     STORAGE_COPY = "storage.copy"

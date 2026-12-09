@@ -1165,6 +1165,13 @@ def volume_resize(request, pk):
     return success(admin_volume_data(volume), 202)
 
 
+@endpoint("GET", staff=True)
+def volume_usage(request, pk):
+    from .volume_resize import inspect_volume_usage
+
+    return success(inspect_volume_usage(request.user, pk))
+
+
 def download_response(content):
     from django.utils.http import content_disposition_header
 

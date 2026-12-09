@@ -273,3 +273,43 @@ def test_resize_schema_and_admin_authorization(home_volume):
     models = schema["components"]["schemas"]
     assert models["VolumeResizeRequest"]["properties"]["size_gib"]["minimum"] == 1
     assert {"can_resize", "resize_target_gib", "resize_error"} <= models["AdminVolumeData"]["properties"].keys()
+    assert API + "volumes/{pk}/usage" in schema["paths"]
+
+
+def test_volume_usage_endpoint_reports_live_usage_and_degrades_when_offline(home_volume, monkeypatch):
+    case = home_volume
+    url = case.url + "/usage"
+    anon = Client()
+    assert anon.get(url).status_code == 401
+    anon.force_login(case.owner)
+    assert anon.get(url).status_code == 403
+
+    used_bytes = int(215.5 * (1024 ** 3))
+    cap_bytes = int(1007 * (1024 ** 3))
+    gateway = Mock()
+    gateway.request.return_value = {
+        "used_bytes": used_bytes,
+        "capacity_bytes": cap_bytes,
+        "available_bytes": cap_bytes - used_bytes,
+        "provisioned": True,
+        "mounted": False,
+    }
+    monkeypatch.setattr("tenon_control.services.volume_resize.Gateway", lambda: gateway)
+
+    res = case.client.get(url)
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert data["available"] is True
+    assert data["provisioned"] is True
+    assert data["used_bytes"] == used_bytes
+    assert data["recommended_min_gib"] == 235
+    gateway.request.assert_called_once_with(
+        case.node, Operation.STORAGE_USAGE, volume_id=str(case.home.pk), owner=str(case.owner.pk)
+    )
+
+    case.node.state = "offline"
+    case.node.save(update_fields=["state"])
+    offline = case.client.get(url)
+    assert offline.status_code == 200
+    assert offline.json()["data"]["available"] is False
+    assert offline.json()["data"]["used_bytes"] is None

@@ -507,6 +507,15 @@ describe("View behavioral contracts", () => {
       volumes: { items: [currentVol], count: 1, page: 1, page_size: 15, next_page: null },
       system_volumes: { items: [], count: 0, page: 1, page_size: 15, next_page: null },
     }) as never);
+    const usageSpy = vi.spyOn(api, "getVolumeUsage").mockResolvedValue({
+      used_bytes: Math.round(215.5 * 1024 ** 3),
+      capacity_bytes: 1007 * 1024 ** 3,
+      available_bytes: Math.round(749.9 * 1024 ** 3),
+      recommended_min_gib: 235,
+      provisioned: true,
+      mounted: false,
+      available: true,
+    });
     const resizeSpy = vi.spyOn(api, "resizeVolume").mockImplementation(async () => {
       currentVol = resizingVolume;
       return resizingVolume;
@@ -522,10 +531,15 @@ describe("View behavioral contracts", () => {
     await flushPromises();
     expect(wrapper.text()).toContain("Existing data exceeds target size.");
 
-    // Open resize modal and submit shrink to 200 GiB
+    // Open resize modal, verify live usage panel & below-min warning, then submit shrink
     await wrapper.find('[data-testid="resize-volume-btn"]').trigger("click");
     await flushPromises();
+    expect(usageSpy).toHaveBeenCalledWith("vol-home-1");
+    expect(wrapper.find('[data-testid="resize-usage-panel"]').text()).toContain("215.5 GiB / 1024 GiB");
+    expect(wrapper.find('[data-testid="resize-usage-panel"]').text()).toContain("235 GiB");
     await wrapper.find("#resize-volume-gib").setValue("200");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="resize-below-min-warning"]').exists()).toBe(true);
     await wrapper.find("#resize-volume-form").trigger("submit");
     await flushPromises();
 

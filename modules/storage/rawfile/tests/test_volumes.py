@@ -340,3 +340,53 @@ class TestRawfileContract(StorageContract):
     @pytest.fixture
     def await_operation(self):
         return lambda call: await_result(call, timeout=2, interval=0.01)
+
+
+def test_usage_reads_ext4_superblock_subtracting_overhead_and_handles_unprovisioned(tmp_path, monkeypatch):
+    backend = VolumeBackend()
+    pool_dir = tmp_path / "pool"
+    pool_dir.mkdir()
+    monkeypatch.setattr(
+        "tenon_storage_rawfile.module.os.statvfs",
+        lambda _path: SimpleNamespace(f_blocks=4000, f_bavail=4000, f_frsize=1024 ** 3),
+    )
+    dumpe2fs_output = "\n".join([
+        "Block count:              268435456",
+        "Reserved block count:     13421772",
+        "Overhead clusters:        4362076",
+        "Free blocks:              207592380",
+        "Block size:               4096",
+    ])
+
+    def runner(args, **kwargs):
+        if args[0] == "dumpe2fs":
+            return SimpleNamespace(stdout=dumpe2fs_output)
+        return backend(args, **kwargs)
+
+    module = Module(
+        ModuleContext(
+            node_id="node-a",
+            state_directory=tmp_path / "state",
+            options={"pools": [{"name": "data", "path": str(pool_dir), "storage_class": "tenon-rawfile-1"}]},
+        ),
+        run=runner,
+    )
+    created = module.create("owner-1", VolumeRequest(id="vol-home", size_gib=1024, kind="home", mount_path="/home/u"))
+    unprovisioned = module.usage(created.id, created.owner)
+    assert unprovisioned.provisioned is False
+    assert unprovisioned.used_bytes is None
+
+    pv_name = f"pvc-uid-{created.location}"
+    backend.claims[created.location]["spec"]["volumeName"] = pv_name
+    img = pool_dir / pv_name / "disk.img"
+    img.parent.mkdir(parents=True)
+    img.write_bytes(b"")
+
+    usage = module.usage(created.id, created.owner)
+    assert usage.provisioned is True
+    assert usage.mounted is False
+    expected_capacity = (268435456 - 4362076) * 4096
+    expected_used = expected_capacity - 207592380 * 4096
+    assert usage.capacity_bytes == expected_capacity
+    assert usage.used_bytes == expected_used
+    assert usage.available_bytes == (207592380 - 13421772) * 4096

@@ -907,6 +907,16 @@ class AdminVolumeData(VolumeData):
     resize_error: Annotated[VolumeResizeError | None, Field(description="Localized terminal error from the latest resize.")]
 
 
+class VolumeUsageData(Input):
+    used_bytes: int | None
+    capacity_bytes: int | None
+    available_bytes: int | None
+    recommended_min_gib: int | None
+    provisioned: bool
+    mounted: bool
+    available: bool
+
+
 class SystemVolumeData(Input):
     id: UUID
     kind: Literal["system"]

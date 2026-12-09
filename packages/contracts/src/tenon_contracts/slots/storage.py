@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from ..handoffs import Volume, VolumeRequest
+from ..handoffs import Volume, VolumeRequest, VolumeUsage
 from ..assessment import ResourceAssessment, ResourceIntent
 from ..module import Module
 from ..resources import Quantity, ResourceUsage
@@ -32,6 +32,10 @@ class Storage(Module, ABC):
 
     @abstractmethod
     def copy(self, volume_id: str, owner: str, destination: VolumeRequest) -> Volume: ...
+
+    def usage(self, volume_id: str, owner: str) -> VolumeUsage:
+        """Inspect current filesystem usage for an allocated volume when supported."""
+        return VolumeUsage()
 
     @abstractmethod
     def resources(self) -> ResourceUsage: ...

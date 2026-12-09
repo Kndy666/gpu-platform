@@ -76,6 +76,7 @@ ROUTES = [
     ("volumes/<uuid:pk>", api.volume, "Read or delete an idle volume", None),
     ("volumes/<uuid:pk>/recover", api.volume_recover, "Start a recovery environment for a retained work volume", "VolumeRecoveryRequest"),
     ("volumes/<uuid:pk>/resize", api.volume_resize, "Queue a home volume resize", "VolumeResizeRequest"),
+    ("volumes/<uuid:pk>/usage", api.volume_usage, "Inspect live filesystem usage for a volume", None),
     ("datasets", api.datasets, "Browse shared datasets", None),
     ("datasets/download", api.download, "Download a shared dataset file", None),
     ("admin/overview", api.overview, "Management counts", None),

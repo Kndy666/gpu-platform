@@ -537,6 +537,8 @@ class NodeEngine:
         if operation == Operation.STORAGE_DELETE:
             self.slot("storage").delete(payload["volume_id"], payload["owner"])
             return {}
+        if operation == Operation.STORAGE_USAGE:
+            return self.slot("storage").usage(payload["volume_id"], payload["owner"])
         if operation == Operation.STORAGE_DISCARD_UNBOUND:
             discarded = self.slot("storage").discard_unbound(
                 payload["volume_id"], payload["owner"], allow_missing=payload.get("allow_missing") is True

@@ -1,6 +1,7 @@
 """Admit and reserve capacity for an administrator's home volume resize."""
 
 from datetime import timedelta
+import math
 from uuid import uuid4
 
 from django.db import transaction
@@ -8,7 +9,8 @@ from django.db.models import F
 from django.utils import timezone
 from pydantic import ValidationError as InvalidHandoff
 
-from tenon_contracts.handoffs import Volume
+from tenon_contracts.handoffs import Volume, VolumeUsage
+from tenon_contracts.messages import Operation
 from tenon_control.core.accounts.models import UserProfile
 from tenon_control.core.nodes.models import ComputeNode, StoragePool
 from tenon_control.core.retention.models import VolumeAllocation
@@ -16,6 +18,7 @@ from tenon_control.core.services import ACTIVE, audit, available_volume_pools, p
 from tenon_control.core.volumes import (
     DISCARD_PENDING, RESIZE_INTENT, RESIZING, related_requests, resize_problem, volume_busy,
 )
+from tenon_control.slots.gateway import Gateway, NodeCommandError
 from .boundary import find, staff_only
 
 
@@ -82,3 +85,45 @@ def request_volume_resize(actor, pk, size_gib):
     audit(actor, "volume_resize_requested", volume.pk, username=volume.user.username, node=node.name,
           size_gib=volume.size_gib, target_gib=size_gib)
     return volume
+
+
+@staff_only
+def inspect_volume_usage(actor, pk, *, gateway=None):
+    volume = find(VolumeAllocation.objects.exclude(state="deleted").select_related("node"), pk=pk)
+    unavailable = {
+        "used_bytes": None,
+        "capacity_bytes": None,
+        "available_bytes": None,
+        "recommended_min_gib": None,
+        "provisioned": False,
+        "mounted": False,
+        "available": False,
+    }
+    if not volume.handoff or volume.node.state != "online":
+        return unavailable
+    try:
+        raw = (gateway or Gateway()).request(
+            volume.node,
+            Operation.STORAGE_USAGE,
+            volume_id=str(volume.pk),
+            owner=str(volume.user_id),
+        )
+        usage = VolumeUsage.model_validate(raw)
+    except (NodeCommandError, InvalidHandoff, OSError, RuntimeError, ValueError):
+        return unavailable
+    if usage.provisioned and usage.used_bytes is not None:
+        # Leave headroom for ext4 reserved blocks (5%) and filesystem metadata on the target volume.
+        recommended_min_gib = max(1, math.ceil((usage.used_bytes / (1024 ** 3) + 0.25) / 0.92))
+    elif not usage.provisioned:
+        recommended_min_gib = 1
+    else:
+        recommended_min_gib = None
+    return {
+        "used_bytes": usage.used_bytes,
+        "capacity_bytes": usage.capacity_bytes,
+        "available_bytes": usage.available_bytes,
+        "recommended_min_gib": recommended_min_gib,
+        "provisioned": usage.provisioned,
+        "mounted": usage.mounted,
+        "available": True,
+    }

@@ -35,6 +35,14 @@ class Volume(Handoff):
     mount_path: str = "/workspace"
 
 
+class VolumeUsage(Contract):
+    used_bytes: int | None = Field(default=None, ge=0)
+    capacity_bytes: int | None = Field(default=None, ge=0)
+    available_bytes: int | None = Field(default=None, ge=0)
+    provisioned: bool = False
+    mounted: bool = False
+
+
 class Image(Handoff):
     id: str
     owner: str

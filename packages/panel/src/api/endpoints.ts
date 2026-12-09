@@ -488,6 +488,16 @@ export interface VolumeResizeError {
   message: string;
 }
 
+export interface VolumeUsage {
+  used_bytes: number | null;
+  capacity_bytes: number | null;
+  available_bytes: number | null;
+  recommended_min_gib: number | null;
+  provisioned: boolean;
+  mounted: boolean;
+  available: boolean;
+}
+
 export interface VolumeItem {
   id: string;
   user_id: number;
@@ -949,6 +959,9 @@ export const api = {
       body: { size_gib },
       idempotencyKey: createIdempotencyKey(),
     });
+  },
+  getVolumeUsage(id: string) {
+    return apiRequest<VolumeUsage>(`/volumes/${id}/usage`);
   },
   listManagedImages(query: { node?: number | string; page?: number; page_size?: number }) {
     return apiRequest<PageResult<ImageItem> & { summary?: Record<string, unknown> }>("/admin/images", { query });

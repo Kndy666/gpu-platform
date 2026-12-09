@@ -189,6 +189,7 @@ PAYLOADS: dict[Operation, TypeAdapter[Any]] = {
     Operation.PEER_REJECT: TypeAdapter(PeerReject),
     Operation.STORAGE_PREPARE: TypeAdapter(PrepareVolume),
     Operation.STORAGE_RESIZE: TypeAdapter(Resize),
+    Operation.STORAGE_USAGE: TypeAdapter(Volume),
     Operation.STORAGE_DELETE: TypeAdapter(Volume),
     Operation.STORAGE_DISCARD_UNBOUND: TypeAdapter(DiscardVolume),
     Operation.STORAGE_COPY: TypeAdapter(CopyVolume),

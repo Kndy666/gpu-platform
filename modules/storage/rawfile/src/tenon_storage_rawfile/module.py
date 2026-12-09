@@ -8,7 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from tenon_contracts.assessment import ResourceAssessment
-from tenon_contracts.handoffs import Volume, VolumeRequest
+from tenon_contracts.handoffs import Volume, VolumeRequest, VolumeUsage
 from tenon_contracts.module import ModuleDescriptor, SlotError, SlotPending
 from tenon_contracts.resources import ResourceDefinition, ResourceUsage, StoragePoolUsage
 from tenon_contracts.slots.storage import Storage
@@ -650,6 +650,74 @@ class Module(Storage):
                 },
             )
         raise SlotPending(reason="storage.copy_pending")
+
+    @staticmethod
+    def _parse_ext4_usage(output):
+        values = {}
+        keys = ("Block count", "Free blocks", "Reserved block count", "Overhead clusters", "Block size", "Cluster size")
+        for line in output.splitlines():
+            for key in keys:
+                prefix = key + ":"
+                if line.startswith(prefix):
+                    try:
+                        values[key] = int(line.split(":", 1)[1].strip())
+                    except ValueError:
+                        return None
+                    break
+        block_count = values.get("Block count")
+        free_blocks = values.get("Free blocks")
+        block_size = values.get("Block size")
+        if not block_count or free_blocks is None or not block_size or block_count <= 0 or block_size <= 0:
+            return None
+        cluster_size = values.get("Cluster size") or block_size
+        overhead_bytes = max(0, values.get("Overhead clusters", 0)) * cluster_size
+        capacity_bytes = max(0, block_count * block_size - overhead_bytes)
+        free_bytes = max(0, free_blocks) * block_size
+        used_bytes = max(0, capacity_bytes - free_bytes)
+        reserved_blocks = max(0, values.get("Reserved block count", 0))
+        available_bytes = max(0, (free_blocks - reserved_blocks) * block_size)
+        return used_bytes, capacity_bytes, available_bytes
+
+    def usage(self, volume_id, owner):
+        volume = self.get(volume_id, owner)
+        claim = self.claim(volume)
+        if claim is None:
+            return VolumeUsage(provisioned=False, mounted=False)
+        mounted = self.mounted(volume.location)
+        uid = claim.get("metadata", {}).get("uid")
+        pv_name = claim.get("spec", {}).get("volumeName") or (f"pvc-{uid}" if uid else "")
+        if not pv_name:
+            return VolumeUsage(provisioned=False, mounted=mounted)
+        pools = self.context.options.get("pools", [])
+        preferred = [pool for pool in pools if pool["storage_class"] == volume.metadata.get("storage_class")]
+        ordered = preferred + [pool for pool in pools if pool not in preferred]
+        image = next(
+            (Path(pool["path"]) / pv_name / "disk.img" for pool in ordered if (Path(pool["path"]) / pv_name / "disk.img").is_file()),
+            None,
+        )
+        if image is None:
+            return VolumeUsage(provisioned=False, mounted=mounted)
+        try:
+            result = self.run(
+                ["dumpe2fs", "-h", str(image)],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=15,
+            )
+        except (subprocess.SubprocessError, OSError):
+            return VolumeUsage(provisioned=True, mounted=mounted)
+        parsed = self._parse_ext4_usage(result.stdout)
+        if parsed is None:
+            return VolumeUsage(provisioned=True, mounted=mounted)
+        used_bytes, capacity_bytes, available_bytes = parsed
+        return VolumeUsage(
+            used_bytes=used_bytes,
+            capacity_bytes=capacity_bytes,
+            available_bytes=available_bytes,
+            provisioned=True,
+            mounted=mounted,
+        )
 
     def resources(self):
         volumes = self.accounted_volumes()
