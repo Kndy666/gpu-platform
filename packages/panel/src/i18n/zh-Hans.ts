@@ -261,6 +261,7 @@ export default {
     reviewReasons: {
       policy_automatic: "按策略自动审批通过",
       policy_manual: "人工审批",
+      volume_recovery: "管理员发起的工作卷恢复环境",
     },
     connectionTitle: "连接环境",
     adminConnectionTitle: "管理员 SSH 连接",

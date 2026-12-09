@@ -261,6 +261,7 @@ export default {
     reviewReasons: {
       policy_automatic: "Approved automatically by policy",
       policy_manual: "Reviewed manually",
+      volume_recovery: "Launched by an administrator to recover a work volume",
     },
     connectionTitle: "Connect",
     adminConnectionTitle: "Administrator SSH access",

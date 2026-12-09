@@ -113,7 +113,7 @@ def test_recovery_binds_the_same_work_volume_within_real_capacity(retained_volum
     task = ResourceRequest.objects.get(pk=data["id"])
     assert (task.user, task.node, task.image) == (case.member, case.node, case.original.image)
     assert (task.mode, task.status, task.reviewed_by, task.review_reason) == (
-        "interactive", "approved", case.admin, "policy_manual",
+        "interactive", "approved", case.admin, "volume_recovery",
     )
     assert task.ends_at - task.starts_at == timedelta(hours=7)
     assert task.source_environment_id is None

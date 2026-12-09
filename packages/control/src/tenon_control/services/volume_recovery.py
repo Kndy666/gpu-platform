@@ -127,7 +127,7 @@ def recover_volume(actor, pk, duration_hours=4):
     task = ResourceRequest(
         node=node, user=volume.user, image=image, image_reference=reference, login_name=login_name,
         purpose=purpose, mode="interactive",
-        status="approved", reviewed_by=actor, review_reason="policy_manual", reviewed_at=now,
+        status="approved", reviewed_by=actor, review_reason="volume_recovery", reviewed_at=now,
         starts_at=now, ends_at=now + timedelta(hours=duration_hours), volume_sizes=sizes,
     )
     try:

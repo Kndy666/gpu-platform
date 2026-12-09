@@ -145,8 +145,22 @@ stop() {
     kill -TERM -- "-$ssh_pid" 2>/dev/null || true
 }
 trap stop TERM INT
+sshd_listening() {
+    local _ addr state inode fd link
+    while read -r _ addr _ state _ _ _ _ _ inode _; do
+        [[ "$addr" == *:08AE && "$state" == 0A ]] || continue
+        for fd in "/proc/$ssh_pid"/fd/*; do
+            [[ -L "$fd" ]] || continue
+            link=$(readlink "$fd" 2>/dev/null) || continue
+            if [[ "$link" == "socket:[$inode]" ]]; then
+                return 0
+            fi
+        done
+    done < /proc/net/tcp
+    return 1
+}
 if [[ "$TASK_MODE" == interactive ]]; then
-    until [[ $(ss -H -ltnp 'sport = :2222') == *"pid=$ssh_pid,"* ]]; do
+    until sshd_listening; do
         (( stopped == 0 )) || exit 143
         kill -0 "$ssh_pid" 2>/dev/null || exit 70
         sleep .2
