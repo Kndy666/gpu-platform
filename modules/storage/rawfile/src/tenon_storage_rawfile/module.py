@@ -84,6 +84,17 @@ class Module(Storage):
             "storage.copy_failed": LocalizedText(
                 en="The volume copy failed.", zh_hans="存储卷复制失败。",
             ),
+            "storage.resize_insufficient_space": LocalizedText(
+                en="The existing data does not fit in the requested volume capacity.",
+                zh_hans="现有数据超出目标存储卷的容量。",
+            ),
+            "storage.resize_pending": LocalizedText(
+                en="The home volume is being resized. Wait for resizing to finish.",
+                zh_hans="个人卷正在调整容量，请等待操作完成。",
+            ),
+            "storage.resize_cleanup_pending": LocalizedText(
+                en="Waiting for storage cleanup to finish.", zh_hans="正在等待存储清理完成。",
+            ),
         },
         resources=[
             ResourceDefinition(key="storage", unit="GiB", accounting="volume", requestable=False,
@@ -119,9 +130,12 @@ class Module(Storage):
     def persist(self, volume):
         path = self.path(volume.id)
         temporary = path.with_suffix(".tmp")
-        temporary.write_text(volume.model_dump_json())
-        temporary.chmod(0o600)
-        temporary.replace(path)
+        try:
+            temporary.write_text(volume.model_dump_json())
+            temporary.chmod(0o600)
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
 
     def get(self, volume_id, owner):
         try:
@@ -182,6 +196,10 @@ class Module(Storage):
                 quantities[kind + "_storage"] = sum((volume.size_gib for volume in intent.volumes if volume.kind == kind), Decimal(0))
         by_id = {volume.id: volume for volume in (
             Volume.model_validate_json(path.read_text()) for path in self.root.glob("*.json"))}
+        resize_sources = {
+            volume.id.rsplit(":resize:", 1)[0] for volume in by_id.values()
+            if volume.owner == intent.owner and ":resize:" in volume.id
+        }
         seen = set()
         for requested in sorted(intent.volumes, key=lambda volume: volume.size_gib, reverse=True):
             if requested.id in seen or requested.size_gib <= 0:
@@ -190,7 +208,8 @@ class Module(Storage):
             prior = by_id.get(requested.id)
             if prior and prior.owner != intent.owner:
                 return ResourceAssessment(feasible=False, reason=Message(code="storage.owner_mismatch"))
-            if prior and prior.metadata.get("resize_transition"):
+            if prior and (prior.id in resize_sources or prior.metadata.get("resize_transition")
+                          or prior.metadata.get("resize_copy")):
                 return ResourceAssessment(feasible=False, reason=Message(code="storage.resize_pending"))
             if prior and requested.size_gib >= prior.size_gib:
                 required = requested.size_gib - prior.size_gib
@@ -207,20 +226,23 @@ class Module(Storage):
             available[selected] -= required
         return ResourceAssessment(feasible=True, quantities=quantities)
 
-    def create(self, owner, request):
+    def create(self, owner, request, *, pool=None):
         if request.size_gib <= 0:
             raise SlotError("storage.invalid_size")
         path = self.path(request.id)
         if path.exists():
             volume = self.get(request.id, owner)
+            if volume.metadata.get("resize_transition") or volume.metadata.get("resize_copy"):
+                raise SlotPending(reason="storage.resize_pending")
             if volume.size_gib != request.size_gib or volume.mount_path != request.mount_path:
                 raise SlotError("storage.volume_conflict")
         else:
             pools = self.context.options.get("pools", [])
             storage_class = self.context.options.get("storage_class", "rawfile")
             if pools:
+                classes = {entry["storage_class"] for entry in pools if pool is None or entry["name"] == pool}
                 eligible = [(capacity, name) for name, capacity in self.pool_availability(self.accounted_volumes()).items()
-                            if capacity >= request.size_gib]
+                            if name in classes and capacity >= request.size_gib]
                 if not eligible:
                     raise SlotError("storage.capacity_unavailable")
                 storage_class = max(eligible)[1]
@@ -271,7 +293,8 @@ class Module(Storage):
         if persistent_volume:
             volume.metadata.update(deleting_pv=persistent_volume, deleting_claim_uid=claim["metadata"]["uid"])
             before_delete(volume)
-        self.remove_claim(volume.location, {"uid": claim["metadata"]["uid"]})
+        if not claim["metadata"].get("deletionTimestamp"):
+            self.remove_claim(volume.location, {"uid": claim["metadata"]["uid"]})
 
     def remove_claim(self, location, preconditions):
         self.command(
@@ -301,6 +324,8 @@ class Module(Storage):
         if not self.path(volume_id).exists():
             return
         volume = self.get(volume_id, owner)
+        if volume.metadata.get("resize_transition") or volume.metadata.get("resize_copy"):
+            raise SlotPending(reason="storage.resize_pending")
         self.delete_claim(volume, self.persist)
         if not self.released(volume):
             raise SlotPending(reason="storage.deletion_pending")
@@ -336,7 +361,7 @@ class Module(Storage):
         volume = self.get(volume_id, owner) if path.exists() else None
         location = volume.location if volume else "volume-" + path.stem[:32]
         claim = self.owned_claim(location, volume_id, owner)
-        if volume and any(volume.metadata.get(key) for key in ("resize_transition", "deleting_pv", "copy_complete")):
+        if volume and any(volume.metadata.get(key) for key in ("resize_transition", "resize_copy", "deleting_pv", "copy_complete")):
             return False
         if claim is None:
             uid = volume.metadata.get("discarding_claim_uid") if volume else None
@@ -372,50 +397,124 @@ class Module(Storage):
         path.unlink(missing_ok=True)
         return True
 
-    def resize(self, volume_id, owner, size_gib):
+    def resize(self, volume_id, owner, size_gib, *, pool=None, resize_id=None):
         volume = self.get(volume_id, owner)
-        if volume.metadata.get("resize_transition"):
-            volume = self.finish_resize(volume)
         if size_gib <= 0:
             raise SlotError("storage.invalid_size")
+        if volume.metadata.get("resize_transition"):
+            try:
+                volume = self.finish_resize(volume)
+            except (OSError, subprocess.SubprocessError) as exc:
+                raise SlotPending(reason="storage.resize_cleanup_pending") from exc
+        if failure := volume.metadata.get("resize_failure"):
+            if resize_id and failure["id"] == resize_id:
+                raise SlotError(failure["code"], **failure["parameters"])
         if size_gib == volume.size_gib:
             return volume
         if size_gib > volume.size_gib:
+            if volume.metadata.get("resize_copy"):
+                raise SlotPending(reason="storage.resize_pending")
+            return self.expand(volume, size_gib)
+        try:
+            return self.shrink(volume, size_gib, pool, resize_id)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise SlotPending(reason="storage.resize_cleanup_pending") from exc
+
+    def expand(self, volume, size_gib):
+        try:
             claim = self.claim(volume)
-            if claim is None:
-                raise FileNotFoundError("storage.claim_missing")
-            self.command(
-                "patch",
-                "pvc",
-                volume.location,
-                "--type=merge",
-                "-p",
-                json.dumps(
-                    {
-                        "metadata": {"resourceVersion": claim["metadata"]["resourceVersion"]},
-                        "spec": {"resources": {"requests": {"storage": f"{size_gib}Gi"}}},
-                    }
-                ),
-                "-o",
-                "json",
-            )
+        except (ConnectionError, subprocess.SubprocessError) as exc:
+            raise SlotPending(reason="storage.resize_pending") from exc
+        if claim is None:
+            raise FileNotFoundError("storage.claim_missing")
+        # The driver can expand a mounted filesystem. Persist the new size once
+        # Kubernetes accepts the PVC request so retries reserve the same capacity.
+        requested_size = f"{size_gib}Gi"
+        try:
+            if claim["spec"]["resources"]["requests"]["storage"] != requested_size:
+                try:
+                    self.command(
+                        "patch", "pvc", volume.location, "--type=merge", "-p",
+                        json.dumps({
+                            "metadata": {"resourceVersion": claim["metadata"]["resourceVersion"]},
+                            "spec": {"resources": {"requests": {"storage": requested_size}}},
+                        }), "-o", "json",
+                    )
+                except subprocess.CalledProcessError:
+                    try:
+                        current = self.claim(volume)
+                    except subprocess.SubprocessError as exc:
+                        raise SlotPending(reason="storage.resize_pending") from exc
+                    if current is None or current["spec"]["resources"]["requests"]["storage"] != requested_size:
+                        raise
             volume.size_gib = size_gib
+            volume.metadata.pop("resize_failure", None)
             self.persist(volume)
-            return volume
-        if self.mounted(volume.location):
-            raise SlotPending(reason="storage.volume_busy")
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise SlotPending(reason="storage.resize_pending") from exc
+        return volume
+
+    def shrink(self, volume, size_gib, pool, resize_id):
         destination = VolumeRequest(
             id=volume.id + ":resize:" + str(size_gib),
             size_gib=size_gib,
             kind=volume.metadata["kind"],
             mount_path=volume.mount_path,
         )
-        copied = self.copy(volume_id, owner, destination)
-        replacement = copied.model_copy(update={"id": volume.id, "metadata": {
-            **copied.metadata, "resize_transition": {"source": volume.model_dump(mode="json"), "destination_id": copied.id}
-        }})
-        self.persist(replacement)
-        return self.finish_resize(replacement)
+        intent = volume.metadata.get("resize_copy")
+        if intent and (intent["destination_id"] != destination.id or intent["id"] != resize_id):
+            raise SlotPending(reason="storage.resize_pending")
+        if intent is None:
+            if self.mounted(volume.location):
+                raise SlotPending(reason="storage.volume_busy")
+            intent = {"id": resize_id, "destination_id": destination.id}
+            volume.metadata["resize_copy"] = intent
+            volume.metadata.pop("resize_failure", None)
+            self.persist(volume)
+        if "error" not in intent:
+            try:
+                copied = self.copy(volume.id, volume.owner, destination, pool=pool, shrinking=True)
+            except SlotPending:
+                raise
+            except SlotError as exc:
+                error = exc.message
+            except (OSError, subprocess.SubprocessError):
+                error = Message(code="storage.copy_failed")
+            else:
+                self.remove_copy_job(volume, destination.id)
+                replacement = copied.model_copy(update={"id": volume.id, "metadata": {
+                    **copied.metadata, "resize_transition": {
+                        "source": volume.model_dump(mode="json"), "destination_id": copied.id,
+                    },
+                }})
+                self.persist(replacement)
+                return self.finish_resize(replacement)
+            intent["error"] = error.model_dump(mode="json")
+            self.persist(volume)
+        self.abort_shrink(volume, destination, intent["error"], resize_id)
+
+    def abort_shrink(self, volume, destination, error, resize_id):
+        self.remove_copy_job(volume, destination.id)
+        path = self.path(destination.id)
+        if path.exists():
+            self.delete(destination.id, volume.owner)
+        else:
+            # PVC creation may have reached Kubernetes before its reply or
+            # the local handoff was written. Use its deterministic name.
+            location = "volume-" + path.stem[:32]
+            claim = self.owned_claim(location, destination.id, volume.owner)
+            if claim is not None:
+                self.persist(Volume(
+                    id=destination.id, owner=volume.owner, node_id=volume.node_id, form=volume.form,
+                    location=location, size_gib=destination.size_gib, mount_path=destination.mount_path,
+                    metadata={"storage_class": claim["spec"]["storageClassName"], "kind": destination.kind},
+                ))
+                self.delete(destination.id, volume.owner)
+        volume.metadata.pop("resize_copy")
+        if resize_id:
+            volume.metadata["resize_failure"] = {"id": resize_id, **error}
+        self.persist(volume)
+        raise SlotError(error["code"], **error["parameters"])
 
     def finish_resize(self, replacement):
         transition = replacement.metadata["resize_transition"]
@@ -439,28 +538,58 @@ class Module(Storage):
         self.persist(replacement)
         return replacement
 
-    def copy(self, volume_id, owner, destination):
+    def copy_job(self, source, destination_id):
+        name = "copy-" + hashlib.sha256((source.id + "\0" + destination_id).encode()).hexdigest()[:32]
+        job = self.command("get", "job", name, "--ignore-not-found", "-o", "json")
+        if job and job["metadata"].get("annotations", {}).get("tenon.dev/owner") != source.owner:
+            raise PermissionError("storage.copy_owner_mismatch")
+        return name, job
+
+    def remove_copy_job(self, source, destination_id):
+        name, job = self.copy_job(source, destination_id)
+        if job is None:
+            return
+        metadata = job["metadata"]
+        if not metadata.get("deletionTimestamp"):
+            self.command(
+                "delete", "--raw", f"/apis/batch/v1/namespaces/{self.namespace}/jobs/{name}", "-f", "-",
+                data={"apiVersion": "v1", "kind": "DeleteOptions", "propagationPolicy": "Foreground",
+                      "preconditions": {"uid": metadata["uid"]}},
+            )
+        if self.copy_job(source, destination_id)[1] is not None:
+            raise SlotPending(reason="storage.resize_cleanup_pending")
+
+    def copy_failure(self, job):
+        uid = job["metadata"]["uid"]
+        pods = self.command("get", "pods", "-l", f"batch.kubernetes.io/controller-uid={uid}", "-o", "json")
+        for pod in pods["items"]:
+            for container in pod.get("status", {}).get("containerStatuses", []):
+                if container["name"] == "copy" and container.get("state", {}).get("terminated", {}).get("exitCode") == 72:
+                    return "storage.resize_insufficient_space"
+        return "storage.copy_failed"
+
+    def copy(self, volume_id, owner, destination, *, pool=None, shrinking=False):
         source = self.get(volume_id, owner)
         if source.id == destination.id:
             raise SlotError("storage.copy_same_volume")
-        if self.mounted(source.location):
+        # Once a Job exists its own pod can be mounting the source. Poll it
+        # without treating the copy's mount as a competing workload.
+        name, job = self.copy_job(source, destination.id)
+        status = job.get("status", {}) if job else {}
+        if status.get("failed") and not status.get("succeeded"):
+            raise SlotError(self.copy_failure(job) if shrinking else "storage.copy_failed")
+        if job is None and self.mounted(source.location):
             raise SlotPending(reason="storage.volume_busy")
-        target = self.create(owner, destination)
+        target = self.create(owner, destination, pool=pool)
         if target.metadata.get("copy_complete"):
             if target.metadata.get("copy_source") != source.id:
                 raise SlotError("storage.copy_conflict")
             return target
-        name = "copy-" + hashlib.sha256((source.id + "\0" + destination.id).encode()).hexdigest()[:32]
-        job = self.command("get", "job", name, "--ignore-not-found", "-o", "json")
         if job:
-            if job["metadata"].get("annotations", {}).get("tenon.dev/owner") != owner:
-                raise PermissionError("storage.copy_owner_mismatch")
-            if job.get("status", {}).get("succeeded"):
+            if status.get("succeeded"):
                 target.metadata.update(copy_source=source.id, copy_complete=True)
                 self.persist(target)
                 return target
-            if job.get("status", {}).get("failed"):
-                raise SlotError("storage.copy_failed")
         else:
             self.command(
                 "create",

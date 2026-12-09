@@ -65,7 +65,9 @@ from tenon_control.core.services import (
     request_stop,
 )
 from tenon_control.services.timeline import allocation_timeline
-from tenon_control.core.volumes import annotate_volume_usage, request_volume_deletion, volume_busy
+from tenon_control.core.volumes import (
+    RESIZE_INTENT, RESIZING, annotate_volume_usage, request_volume_deletion, volume_busy, volume_resize_error,
+)
 
 from . import commands
 from .projections import gpu_request_limits, group_fields, policy_fields, task_fields, task_input, quota_input, RESOURCE_FIELDS, ALLOCATION_FIELDS
@@ -523,10 +525,25 @@ def volume_data(volume):
         username=volume.user.username,
         request_name=volume.request.purpose if volume.request_id else None,
     )
-    data["deletion_error"] = execution_error(volume.deletion_error, volume.node)
+    data["deletion_error"] = "" if volume_resize_error(volume) else execution_error(volume.deletion_error, volume.node)
     busy = getattr(volume, "busy", None)
     data["busy"] = volume_busy(volume) if busy is None else busy
     return data
+
+
+def admin_volume_data(volume):
+    from .volume_recovery import can_recover_volume
+    from .volume_resize import can_resize_volume
+
+    data = volume_data(volume)
+    resize = volume.handoff.get("metadata", {}).get(RESIZE_INTENT) if volume.state == RESIZING else None
+    error = volume_resize_error(volume)
+    return {
+        **data, "can_recover": can_recover_volume(volume, busy=data["busy"]),
+        "can_resize": can_resize_volume(volume),
+        "resize_target_gib": resize["target_gib"] if resize else None,
+        "resize_error": {"code": error["code"], "message": execution_error(error, volume.node)} if error else None,
+    }
 
 
 @endpoint("GET", public=("GET",))
@@ -1140,6 +1157,14 @@ def volume_recover(request, pk):
     return success(task_data(get_task(request, task.pk), actor=request.user), 201)
 
 
+@endpoint("POST", staff=True, idempotent=True)
+def volume_resize(request, pk):
+    from .volume_resize import request_volume_resize
+
+    volume = request_volume_resize(request.user, pk, **body(request, {"size_gib"}))
+    return success(admin_volume_data(volume), 202)
+
+
 def download_response(content):
     from django.utils.http import content_disposition_header
 
@@ -1269,7 +1294,7 @@ def members(request):
     if request.method == "GET":
         query = member_list(request.GET.get("q", ""))
         return page(request, query, user_data)
-    allowed = {"username", "first_name", "email", "group", "password", "is_active", "is_staff", "home_quota_gib", "unlimited", "extension_limit", "approval_mode", "extensions", *GROUP_QUOTA_FIELDS, *RESOURCE_FIELDS, *ALLOCATION_FIELDS}
+    allowed = {"username", "first_name", "email", "group", "password", "is_active", "is_staff", "home_quota_gib", "home_size_gib", "unlimited", "extension_limit", "approval_mode", "extensions", *GROUP_QUOTA_FIELDS, *RESOURCE_FIELDS, *ALLOCATION_FIELDS}
     result = commands.save_member(request.user, quota_input(body(request, allowed)))
     return success(user_data(get_user_model().objects.get(pk=result["id"])), 201)
 
@@ -1280,7 +1305,7 @@ def member(request, pk):
     if obj.is_staff and (not request.user.is_superuser) and (obj.pk != request.user.pk):
         raise PermissionDenied
     if request.method == "PATCH":
-        allowed = {"username", "first_name", "email", "group", "password", "is_active", "is_staff", "home_quota_gib", "unlimited", "extension_limit", "approval_mode", "extensions", *GROUP_QUOTA_FIELDS, *RESOURCE_FIELDS, *ALLOCATION_FIELDS}
+        allowed = {"username", "first_name", "email", "group", "password", "is_active", "is_staff", "home_quota_gib", "home_size_gib", "unlimited", "extension_limit", "approval_mode", "extensions", *GROUP_QUOTA_FIELDS, *RESOURCE_FIELDS, *ALLOCATION_FIELDS}
         updates = quota_input(body(request, allowed))
         commands.save_member(request.user, updates, member_id=obj.pk)
         obj.refresh_from_db()
@@ -1318,11 +1343,6 @@ def group(request, pk):
 def storage(request):
     from tenon_control.core.nodes.selection import selected_node
     from .storage import system_disks, system_volume_rows
-    from .volume_recovery import can_recover_volume
-
-    def admin_volume_data(volume):
-        data = volume_data(volume)
-        return {**data, "can_recover": can_recover_volume(volume, busy=data["busy"])}
 
     node = selected_node(request.GET["node"]) if request.GET.get("node") else None
     pools = [

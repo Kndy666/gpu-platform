@@ -18,7 +18,6 @@ RESOURCE_ERRORS = {
     "resource_allocation_required": _("Specify how much of this resource each device needs."),
     "volume_size_required": _("Choose a size for both the home volume and the work volume."),
     "volume_size_invalid": _("Enter a whole number of GiB greater than zero for each volume."),
-    "home_size_mismatch": _("Use the home volume size assigned to your account. Ask an administrator if you need more space."),
     "resource_quota_required": _("Your account has no quota for this resource. Ask an administrator to assign one."),
     "resource_quota_exceeded": _("This request exceeds your available quota. Request less or ask an administrator to increase your quota."),
     "node_capacity_exceeded": _("The request exceeds this server's capacity. Reduce the amount or select a larger server."),
@@ -63,6 +62,8 @@ def allocation_constraints(node):
 
 
 def normalize_request(request):
+    from tenon_control.core.volumes import RESIZING, home_volume, resize_problem
+
     registered = definitions(request.node)
     constraints = allocation_constraints(request.node)
     policy = effective_policy(request.user)
@@ -105,7 +106,11 @@ def normalize_request(request):
             problem('resource_allocation_required', key)
         values[key] = amount
     sizes = dict(request.volume_sizes)
-    sizes.setdefault('home', request.user.profile.home_size_gib)
+    home = home_volume(request.user_id, request.node_id)
+    if home and home.state == RESIZING:
+        resize_problem("volume_resize_pending")
+    home_size = home.size_gib if home else request.user.profile.home_size_gib
+    sizes.setdefault('home', home_size)
     if set(sizes) != {'home', 'work'}:
         problem('volume_size_required')
     for kind, size in sizes.items():
@@ -113,8 +118,7 @@ def normalize_request(request):
         if amount < 1 or amount != amount.to_integral_value():
             problem('volume_size_invalid')
         sizes[kind] = int(amount)
-    if sizes['home'] != request.user.profile.home_size_gib:
-        problem('home_size_mismatch')
+    sizes['home'] = home_size
     for key, row in registered.items():
         definition = row.resource
         if definition.accounting == 'volume' and definition.volume_kind:

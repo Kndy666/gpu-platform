@@ -12,7 +12,7 @@ from django.db.models import F, Sum
 from django.utils import timezone
 from tenon_control.core.audit.models import AuditLog
 from tenon_control.core.requests.models import ResourceRequest
-from tenon_control.core.nodes.models import StoragePool
+from tenon_control.core.nodes.models import ComputeNode, StoragePool
 from tenon_control.core.retention.models import VolumeAllocation
 from tenon_control.core.tasks.models import Workspace
 from tenon_control.core.accounts.models import UserProfile
@@ -83,10 +83,13 @@ def policy_for(user):
 
 
 def pool_available(pool):
+    from .volumes import resize_reserved_gib
+
     buffer = (pool.capacity_gib * pool.buffer_percent + 99) // 100
     pending = (
         VolumeAllocation.objects.filter(pool=pool, state="reserved").aggregate(n=Sum("size_gib"))["n"] or 0
     )
+    pending += resize_reserved_gib(pool)
     return max(0, min(pool.capacity_gib - buffer - pool.reserved_gib, pool.free_gib - buffer - pending))
 
 
@@ -207,71 +210,17 @@ def available_volume_pools(node_id, size):
             yield pool
 
 
-def home_resize_delta(user, size, node=None):
-    query = (
-        VolumeAllocation.objects.filter(user=user, kind="home")
-        .exclude(state="deleted")
-        .select_related("pool")
-    )
-    volume = (query.filter(node=node) if node else query).first()
-    if volume and volume.state == "deleting":
-        raise ValidationError(tr("The home volume is being deleted. Wait for deletion to finish."))
-    if size < 1:
-        raise ValidationError(tr("Volume capacity must be positive."))
-    if not volume:
-        return (None, 0)
-    delta = size - volume.size_gib
-    if delta < 0:
-        raise ValidationError(tr("Keep or increase the home volume capacity."))
-    if delta:
-        pool = volume.pool
-        available = pool_available(pool)
-        if (
-            not pool.healthy
-            or not pool.observed_at
-            or pool.observed_at < timezone.now() - timedelta(minutes=2)
-            or (delta > available)
-        ):
-            raise ValidationError(tr("There is too little space for the home volume on this server. Ask an administrator to free space."))
-    return (volume, delta)
-
-
-@transaction.atomic
-def resize_home(user, size, actor):
-    if not actor.is_staff:
-        raise ValidationError(tr("Administrator permission is required."))
-    UserProfile.objects.select_for_update().get(user=user)
-    homes = list(
-        VolumeAllocation.objects.select_for_update()
-        .filter(user=user, kind="home")
-        .exclude(state="deleted")
-        .select_related("node")
-    )
-    changes = (
-        [home_resize_delta(user, size, volume.node) for volume in homes]
-        if homes
-        else [home_resize_delta(user, size)]
-    )
-    for volume, delta in changes:
-        if delta:
-            StoragePool.objects.filter(pk=volume.pool_id).update(reserved_gib=F("reserved_gib") + delta)
-            volume.size_gib = size
-            volume.save(update_fields=["size_gib"])
-            audit(actor, "home_resize", user.pk, size_gib=size, node=volume.node_id)
-    user.profile.home_size_gib = size
-    user.profile.save(update_fields=["home_size_gib"])
-
-
 @transaction.atomic
 def approve(request_id, actor, reason="", priority=None):
-    from .volumes import DISCARD_PENDING
+    from .volumes import DISCARD_PENDING, home_volume
 
     if actor is not None and (not actor.is_staff):
         raise ValidationError(tr("Administrator permission is required."))
-    req = ResourceRequest.objects.select_related("user__profile", "image").get(pk=request_id)
-    UserProfile.objects.select_for_update().get(user=req.user)
+    candidate = ResourceRequest.objects.only("user_id", "node_id").get(pk=request_id)
+    UserProfile.objects.select_for_update().get(user_id=candidate.user_id)
+    node = ComputeNode.objects.select_for_update().get(pk=candidate.node_id)
     req = (
-        ResourceRequest.objects.select_for_update()
+        ResourceRequest.objects.select_for_update(of=("self",))
         .select_related("user__profile", "image")
         .get(pk=request_id)
     )
@@ -282,19 +231,16 @@ def approve(request_id, actor, reason="", priority=None):
             raise ValidationError(tr("This member requires manual approval."))
     if req.status in ACTIVE or req.status in TERMINAL:
         return req
+    req.node = node
     if not req.login_name:
         req.login_name = req.source_environment.login_user if req.source_environment_id else req.user.username
     validate_request(req)
     source_volume = work_volume(req.source_environment) if req.source_environment_id else None
-    home = (
-        VolumeAllocation.objects.filter(node=req.node, user=req.user, kind="home")
-        .exclude(state="deleted")
-        .first()
-    )
+    home = home_volume(req.user_id, req.node_id)
     if home and (home.state == "deleting" or home.deletion_error == DISCARD_PENDING):
         raise ValidationError(tr("The home volume is being deleted. Wait for deletion to finish."))
     if not home:
-        reserve_volume(req.user, req.user.profile.home_size_gib, "home", node=req.node)
+        reserve_volume(req.user, req.volume_sizes["home"], "home", node=req.node)
     if source_volume is not None:
         volume = source_volume
         if volume.state in {"deleted", "deleting"}:

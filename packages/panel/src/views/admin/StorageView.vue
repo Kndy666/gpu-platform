@@ -2,7 +2,7 @@
 import { ref, computed, onMounted } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { RefreshCw, Trash2, RotateCcw, ChevronDown, ChevronUp, HardDrive } from "lucide-vue-next";
+import { RefreshCw, Trash2, RotateCcw, ArrowUpDown, ChevronDown, ChevronUp, HardDrive } from "lucide-vue-next";
 import {
   api,
   type StoragePool,
@@ -22,6 +22,7 @@ import MetricBar from "@/components/ui/MetricBar.vue";
 import PaginationBar from "@/components/ui/PaginationBar.vue";
 import EmptyState from "@/components/ui/EmptyState.vue";
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
+import ModalDialog from "@/components/ui/ModalDialog.vue";
 
 interface NodeVolumeState {
   open: boolean;
@@ -55,6 +56,16 @@ const recoverTarget = ref<VolumeItem | null>(null);
 const recoverHours = ref(4);
 const recovering = ref(false);
 const recoverDurationOptions = [1, 2, 4, 8, 12, 24];
+const resizeTarget = ref<VolumeItem | null>(null);
+const resizeSizeGib = ref(50);
+const resizing = ref(false);
+const resizeFormError = ref("");
+
+const canSubmitResize = computed(() => {
+  if (!resizeTarget.value || resizing.value) return false;
+  const val = Number(resizeSizeGib.value);
+  return Number.isInteger(val) && val >= 1 && val !== resizeTarget.value.size_gib;
+});
 
 function isSystemDisk(pool: StoragePool): boolean {
   return pool.kind === "system";
@@ -132,6 +143,13 @@ function systemVolumeStatus(state: SystemVolumeItem["state"]): { status: string;
   return { status: "reserved", label: t("status.reserved") };
 }
 
+function volumeStatusBadge(vol: VolumeItem): { status: string; label: string } {
+  if (vol.state === "deleting") return { status: "deleting", label: t("status.deleting") };
+  if (vol.state === "resizing") return { status: "resizing", label: t("status.resizing") };
+  if (vol.busy) return { status: "running", label: t("admin.inUse") };
+  return { status: "stopped", label: t("admin.idle") };
+}
+
 async function loadPools(silent = false) {
   if (!silent) loading.value = true;
   try {
@@ -195,6 +213,34 @@ function toggleNodeVolumes(nodeId: number) {
   st.open = !st.open;
   if (st.open && !st.loaded) {
     void loadNodeVolumes(nodeId, 1, 1);
+  }
+}
+
+function openResizeDialog(vol: VolumeItem) {
+  resizeTarget.value = vol;
+  resizeSizeGib.value = vol.size_gib;
+  resizeFormError.value = "";
+}
+
+async function confirmResize() {
+  if (!resizeTarget.value || !canSubmitResize.value) return;
+  const target = resizeTarget.value;
+  const nextSize = Number(resizeSizeGib.value);
+  resizing.value = true;
+  resizeFormError.value = "";
+  try {
+    const updated = await api.resizeVolume(target.id, nextSize);
+    const st = nodeVolumes.value[target.node_id];
+    if (st) {
+      st.items = st.items.map((item) => (item.id === updated.id ? updated : item));
+    }
+    notices.pushToast({ level: "success", title: t("admin.volumeResizeScheduled"), seconds: 5 });
+    resizeTarget.value = null;
+    await loadPools(true);
+  } catch (err) {
+    resizeFormError.value = err instanceof ApiError ? err.message : t("app.loadError");
+  } finally {
+    resizing.value = false;
   }
 }
 
@@ -470,13 +516,19 @@ useAutoRefresh(() => loadPools(true), 20000);
                     <tr v-for="vol in nodeVolumes[group.id].items" :key="vol.id">
                       <td>
                         <p class="font-medium text-ink">{{ vol.username }}</p>
+                        <p v-if="vol.resize_error?.message" class="text-xs text-danger">{{ vol.resize_error.message }}</p>
                         <p v-if="vol.deletion_error" class="text-xs text-danger">{{ vol.deletion_error }}</p>
                       </td>
                       <td class="text-xs">
                         {{ vol.kind === "home" ? t("admin.volumeKindHome") : (vol.request_name || t("admin.volumeKindWork")) }}
                       </td>
                       <td class="tabular-nums text-xs">
-                        {{ compactNumber(vol.size_gib) }} GiB
+                        <template v-if="vol.state === 'resizing' && vol.resize_target_gib != null">
+                          {{ compactNumber(vol.size_gib) }} → {{ compactNumber(vol.resize_target_gib) }} GiB
+                        </template>
+                        <template v-else>
+                          {{ compactNumber(vol.size_gib) }} GiB
+                        </template>
                       </td>
                       <td class="text-xs text-muted">{{ vol.pool_name }}</td>
                       <td class="tabular-nums text-xs text-muted">
@@ -484,12 +536,22 @@ useAutoRefresh(() => loadPools(true), 20000);
                       </td>
                       <td>
                         <StatusBadge
-                          :status="vol.state === 'deleting' ? 'deleting' : vol.busy ? 'running' : 'stopped'"
-                          :label="vol.state === 'deleting' ? t('status.deleting') : vol.busy ? t('admin.inUse') : t('admin.idle')"
+                          :status="volumeStatusBadge(vol).status"
+                          :label="volumeStatusBadge(vol).label"
                         />
                       </td>
                       <td class="text-end">
                         <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                          <button
+                            v-if="vol.kind === 'home' && vol.can_resize"
+                            type="button"
+                            class="btn btn-secondary btn-sm"
+                            data-testid="resize-volume-btn"
+                            @click="openResizeDialog(vol)"
+                          >
+                            <ArrowUpDown class="size-3.5" aria-hidden="true" />
+                            {{ t("admin.resizeVolume") }}
+                          </button>
                           <button
                             v-if="vol.kind === 'work' && vol.can_recover"
                             type="button"
@@ -502,8 +564,14 @@ useAutoRefresh(() => loadPools(true), 20000);
                           <button
                             type="button"
                             class="btn btn-danger btn-sm"
-                            :disabled="vol.busy || vol.state === 'deleting'"
-                            :title="vol.busy ? t('admin.volumeBusyHint') : undefined"
+                            :disabled="vol.busy || vol.state === 'deleting' || vol.state === 'resizing'"
+                            :title="
+                              vol.state === 'resizing'
+                                ? t('admin.volumeResizingHint')
+                                : vol.busy
+                                  ? t('admin.volumeBusyHint')
+                                  : undefined
+                            "
                             @click="deleteTarget = vol"
                           >
                             <Trash2 class="size-3.5" aria-hidden="true" />
@@ -574,6 +642,87 @@ useAutoRefresh(() => loadPools(true), 20000);
         </select>
       </div>
     </ConfirmDialog>
+
+    <ModalDialog
+      :open="resizeTarget !== null"
+      :title="t('admin.resizeVolumeTitle')"
+      closed-by="closerequest"
+      @update:open="!$event && (resizeTarget = null)"
+    >
+      <form id="resize-volume-form" class="space-y-4" @submit.prevent="confirmResize">
+        <p v-if="resizeTarget" class="text-sm text-body leading-relaxed">
+          {{
+            t("admin.resizeVolumeBody", {
+              node: resizeTarget.node_name,
+              user: resizeTarget.username,
+              size: compactNumber(resizeTarget.size_gib),
+            })
+          }}
+        </p>
+
+        <div>
+          <label for="resize-volume-gib" class="mb-1.5 block text-xs font-medium text-body">
+            {{ t("admin.resizeVolumeTarget") }}
+          </label>
+          <input
+            id="resize-volume-gib"
+            v-model.number="resizeSizeGib"
+            type="number"
+            min="1"
+            step="1"
+            required
+            class="field-input tabular-nums"
+          />
+          <p
+            v-if="resizeTarget && Number.isInteger(resizeSizeGib) && resizeSizeGib > resizeTarget.size_gib"
+            class="mt-1.5 text-xs text-muted leading-relaxed"
+          >
+            {{
+              t("admin.resizeVolumeExpandHint", {
+                delta: compactNumber(resizeSizeGib - resizeTarget.size_gib),
+              })
+            }}
+          </p>
+          <p
+            v-else-if="resizeTarget && Number.isInteger(resizeSizeGib) && resizeSizeGib >= 1 && resizeSizeGib < resizeTarget.size_gib"
+            class="mt-1.5 text-xs text-muted leading-relaxed"
+          >
+            {{
+              t("admin.resizeVolumeShrinkHint", {
+                target: compactNumber(resizeSizeGib),
+              })
+            }}
+          </p>
+        </div>
+
+        <p
+          v-if="resizeFormError"
+          class="rounded-lg border border-danger/30 bg-danger-bg px-3 py-2 text-xs text-danger"
+          role="alert"
+        >
+          {{ resizeFormError }}
+        </p>
+      </form>
+      <template #footer>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="resizing"
+          @click="resizeTarget = null"
+        >
+          {{ t("app.cancel") }}
+        </button>
+        <button
+          type="submit"
+          form="resize-volume-form"
+          class="btn btn-primary"
+          :disabled="!canSubmitResize"
+          data-testid="resize-volume-confirm"
+        >
+          {{ resizing ? t("app.saving") : t("admin.resizeVolumeConfirm") }}
+        </button>
+      </template>
+    </ModalDialog>
 
     <ConfirmDialog
       :open="deleteTarget !== null"

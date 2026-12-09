@@ -14,6 +14,7 @@ from tenon_control.core.tasks.models import Workspace
 from tenon_control.core.retention.models import VolumeAllocation
 from tenon_control.core.nodes.models import SystemObservation
 from tenon_control.core.services import work_volume
+from tenon_control.core.volumes import RESIZING
 from tenon_control.core.ssh_access import authorized_keys
 from tenon_control.core.tasks.lifecycle import (
     VOLUME_RECOVERY, allocate_port, complete_cleanup, mark_finished, reserve_dispatch,
@@ -188,6 +189,10 @@ class Reconciler:
         if request.starts_at and request.starts_at > self.clock():
             return
         if self.node.maintenance or not self.node.enabled:
+            return
+        if VolumeAllocation.objects.filter(
+            node=request.node, user=request.user, kind="home", state=RESIZING,
+        ).exists():
             return
         if not ensure_workspace_copy(self.gateway, request):
             return

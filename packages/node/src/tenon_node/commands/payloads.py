@@ -84,6 +84,8 @@ class Volume(TypedDict):
 
 class Resize(Volume):
     size_gib: Annotated[Quantity, Field(gt=0)]
+    pool: NotRequired[Identifier]
+    resize_id: NotRequired[Identifier]
 
 
 class DiscardVolume(Volume):

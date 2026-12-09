@@ -3,7 +3,7 @@ import { mount, flushPromises } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createRouter, createMemoryHistory } from "vue-router";
 import { i18n } from "@/i18n";
-import { api, type UserProfile } from "@/api/endpoints";
+import { api, type UserProfile, type VolumeItem } from "@/api/endpoints";
 import { ApiError } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useNotificationsStore } from "@/stores/notifications";
@@ -13,6 +13,7 @@ import AccountView from "@/views/AccountView.vue";
 import DatasetsView from "@/views/DatasetsView.vue";
 import InboxView from "@/views/InboxView.vue";
 import PerformanceView from "@/views/admin/PerformanceView.vue";
+import StorageView from "@/views/admin/StorageView.vue";
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
 import QuotaFields from "@/components/domain/QuotaFields.vue";
 
@@ -429,6 +430,108 @@ describe("View behavioral contracts", () => {
     await metricSelect.setValue("cpu");
     await flushPromises();
     expect(historySpy).toHaveBeenCalledTimes(3);
+
+    wrapper.unmount();
+  });
+
+  it("StorageView submits home volume resize and renders resizing state and terminal errors", async () => {
+    const auth = useAuthStore();
+    auth.user = { ...userFixture, is_staff: true };
+    auth.initialized = true;
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/", component: { template: "<div />" } }],
+    });
+    await router.push("/");
+    await router.isReady();
+
+    const baseVolume: VolumeItem = {
+      id: "vol-home-1",
+      user_id: 11,
+      username: "hj",
+      node_id: 1,
+      node_name: "8x30801",
+      pool_id: 2,
+      pool_name: "disk1",
+      request_id: null,
+      request_name: null,
+      kind: "home",
+      size_gib: 1024,
+      location: "volume-hj",
+      state: "bound",
+      retain_until: null,
+      notified_at: null,
+      deletion_error: "",
+      created_at: "2026-12-01T00:00:00Z",
+      busy: false,
+      can_recover: false,
+      can_resize: true,
+      resize_target_gib: null,
+      resize_error: { code: "storage.resize_insufficient_space", message: "Existing data exceeds target size." },
+    };
+    const resizingVolume: VolumeItem = {
+      ...baseVolume,
+      state: "resizing",
+      busy: true,
+      can_resize: false,
+      resize_target_gib: 200,
+      resize_error: null,
+    };
+
+    vi.spyOn(api, "listNodes").mockResolvedValue({
+      items: [{ id: 1, name: "8x30801", state: "online", state_label: "Online" }],
+      count: 1,
+      page: 1,
+      page_size: 100,
+      next_page: null,
+    } as never);
+    let currentVol: VolumeItem = baseVolume;
+    vi.spyOn(api, "getStorage").mockImplementation(async () => ({
+      pools: [
+        {
+          id: 2,
+          node_id: 1,
+          node_name: "8x30801",
+          name: "disk1",
+          kind: "data",
+          capacity_gib: 4000,
+          free_gib: 2000,
+          reserved_gib: 1024,
+          available_gib: 2000,
+          percent: 50,
+          healthy: true,
+          observed_at: "2026-12-09T03:00:00Z",
+        },
+      ],
+      volumes: { items: [currentVol], count: 1, page: 1, page_size: 15, next_page: null },
+      system_volumes: { items: [], count: 0, page: 1, page_size: 15, next_page: null },
+    }) as never);
+    const resizeSpy = vi.spyOn(api, "resizeVolume").mockImplementation(async () => {
+      currentVol = resizingVolume;
+      return resizingVolume;
+    });
+
+    const wrapper = mount(StorageView, {
+      global: { plugins: [i18n, router], stubs: { RouterLink: true, Teleport: true } },
+    });
+    await flushPromises();
+
+    // Expand node volumes table
+    await wrapper.find('button[aria-expanded="false"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Existing data exceeds target size.");
+
+    // Open resize modal and submit shrink to 200 GiB
+    await wrapper.find('[data-testid="resize-volume-btn"]').trigger("click");
+    await flushPromises();
+    await wrapper.find("#resize-volume-gib").setValue("200");
+    await wrapper.find("#resize-volume-form").trigger("submit");
+    await flushPromises();
+
+    expect(resizeSpy).toHaveBeenCalledWith("vol-home-1", 200);
+    expect(wrapper.text()).toContain("1024 → 200 GiB");
+    expect(wrapper.find('[data-testid="resize-volume-btn"]').exists()).toBe(false);
 
     wrapper.unmount();
   });

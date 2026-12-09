@@ -521,9 +521,6 @@ msgstr "批处理任务"
 msgid "Keep at least one user group."
 msgstr "至少保留一个用户组。"
 
-msgid "Keep or increase the home volume capacity."
-msgstr "个人卷支持扩容，请保留当前容量或增加容量。"
-
 msgid "Key name"
 msgstr "密钥名称"
 
@@ -1774,9 +1771,6 @@ msgstr "工作卷即将超过保留期限。请在删除前备份需要的文件
 msgid "There is too little image space left. Delete unused images or ask an administrator to increase the quota."
 msgstr "镜像额度不足。请删除不用的镜像，或联系管理员提高额度。"
 
-msgid "There is too little space for the home volume on this server. Ask an administrator to free space."
-msgstr "此服务器没有足够空间分配个人卷。请联系管理员释放空间。"
-
 msgid "There is too little storage for this volume. Request a smaller volume or select another server."
 msgstr "存储空间不足。请减小卷容量，或选择其他服务器。"
 
@@ -1827,9 +1821,6 @@ msgstr "传输中"
 
 msgid "Unknown server"
 msgstr "未知服务器"
-
-msgid "Use the home volume size assigned to your account. Ask an administrator if you need more space."
-msgstr "请使用账号分配的个人卷容量。如需更多空间，请联系管理员。"
 
 msgid "Wait for the server's tasks to release their resources before changing the connection."
 msgstr "请等待服务器上的任务释放资源，再修改连接。"
@@ -1920,3 +1911,42 @@ msgstr "管理员已为你的工作卷创建恢复环境。打开任务查看 SS
 
 msgid "Recovery for work volume %(volume)s (task %(task)s)"
 msgstr "恢复工作卷 %(volume)s（原任务 %(task)s）"
+
+msgid "Only bound home volumes with a usable storage attachment can be resized."
+msgstr "只有已绑定且存储挂载可用的个人卷可以调整容量。"
+
+msgid "The home volume is being resized. Wait for resizing to finish."
+msgstr "个人卷正在调整容量，请等待操作完成。"
+
+msgid "Enter a whole number of GiB greater than zero."
+msgstr "请输入大于零的整数容量（GiB）。"
+
+msgid "Choose a capacity different from the current volume capacity."
+msgstr "请选择与当前存储卷容量不同的容量。"
+
+msgid "Stop the volume's tasks and wait for cleanup and snapshots to finish before shrinking it."
+msgstr "缩容前请停止使用该存储卷的任务，并等待资源清理和快照操作完成。"
+
+msgid "Wait for the volume's pending tasks to start or cancel them before expanding it."
+msgstr "扩容前请等待该存储卷的待启动任务启动，或取消这些任务。"
+
+msgid "The current storage pool is unavailable or its capacity report is out of date."
+msgstr "当前存储池不可用，或容量报告已过期。"
+
+msgid "There is too little available space to resize this volume."
+msgstr "可用空间不足，无法调整此存储卷的容量。"
+
+msgid "Request home volume resize"
+msgstr "申请调整个人卷容量"
+
+msgid "Resize home volume"
+msgstr "调整个人卷容量"
+
+msgid "Home volume resize failed"
+msgstr "个人卷容量调整失败"
+
+msgid "Target capacity GiB"
+msgstr "目标容量（GiB）"
+
+msgid "Resize request"
+msgstr "容量调整请求"

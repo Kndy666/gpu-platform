@@ -122,6 +122,7 @@ function updatePerAlloc(key: string, value: string) {
           :value="modelValue.home_size_gib"
           @input="update('home_size_gib', Number(($event.target as HTMLInputElement).value))"
         />
+        <p class="mt-1 text-xs text-muted">{{ t("admin.homeQuotaHint") }}</p>
       </div>
 
       <div>

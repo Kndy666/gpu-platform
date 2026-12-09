@@ -13,7 +13,7 @@ from tenon_control.core.nodes.models import ComputeNode, default_node_id
 from tenon_control.core.quotas.models import RegisteredResource, ResourceQuota
 from tenon_control.core.quotas.accounting import quantity
 from tenon_control.core.policies import group_policy
-from tenon_control.core.services import audit, validate_request, resize_home
+from tenon_control.core.services import audit, validate_request
 from tenon_control.core.identity import validate_login_name
 from .boundary import authenticated, staff_only, find
 from .read_models import materialize
@@ -63,7 +63,8 @@ def submit_task(actor, values):
                                      for group, entries in assessment.allocations.items()}
         if not task.resource_allocations:
             raise ValidationError(_('Adjust the per-device requests or GPU count to fit the available quotas.'))
-    UserProfile.objects.select_for_update().get(user=actor)
+    actor.profile = UserProfile.objects.select_for_update().get(user=actor)
+    task.node = ComputeNode.objects.select_for_update().get(pk=node.pk)
     task.image = ImageArtifact.objects.select_for_update().get(pk=image.pk)
     validate_request(task)
     task.full_clean()
@@ -158,12 +159,15 @@ def save_member(actor, values, member_id=None):
     profile = UserProfile.objects.select_for_update().get(user=member)
     profile.group = group
     profile.resource_limits = policy
+    size = values.get('home_size_gib', profile.home_size_gib if member_id else group.home_size_gib)
+    if type(size) is not int or size < 1:
+        raise ValidationError(_("Volume capacity must be positive."))
+    profile.home_size_gib = size
     for key in ('extension_limit', 'approval_mode'):
         setattr(profile, key, values.get(key, getattr(profile, key)))
     profile.full_clean()
     profile.save()
     member.profile = profile
-    resize_home(member, int(values.get('home_size_gib', profile.home_size_gib if member_id else group.home_size_gib)), actor)
     audit(actor, 'member_updated' if member_id else 'member_created', member.pk, username=member.username, group=group.name)
     return materialize(member)
 

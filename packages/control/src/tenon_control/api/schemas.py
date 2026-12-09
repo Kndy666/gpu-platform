@@ -269,6 +269,7 @@ class MemberRequest(Input):
     email: str | None = None
     group: Annotated[int, Field(ge=1)] | None = None
     home_quota_gib: Annotated[int, Field(ge=1)] | None = None
+    home_size_gib: Annotated[int, Field(ge=1)] | None = None
     password: str | None = None
     is_active: bool | None = None
     is_staff: (
@@ -894,8 +895,16 @@ class VolumeData(OpenData):
     busy: bool
 
 
+class VolumeResizeError(Input):
+    code: str
+    message: str
+
+
 class AdminVolumeData(VolumeData):
     can_recover: bool
+    can_resize: Annotated[bool, Field(description="The volume is eligible for a resize request. Admission checks the target, activity, and pool capacity.")]
+    resize_target_gib: Annotated[int | None, Field(description="Target capacity while state is resizing.")]
+    resize_error: Annotated[VolumeResizeError | None, Field(description="Localized terminal error from the latest resize.")]
 
 
 class SystemVolumeData(Input):
@@ -1129,6 +1138,10 @@ class VolumeRecoveryRequest(Input):
     duration_hours: Annotated[int, Field(strict=True, ge=1, le=24)] = 4
 
 
+class VolumeResizeRequest(Input):
+    size_gib: Annotated[int, Field(strict=True, ge=1)]
+
+
 class RemindersRequest(Input):
     shown: list[int] = Field(default_factory=list)
 
@@ -1326,6 +1339,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "SessionRequest": SessionRequest,
     "ShortenRequest": ShortenRequest,
     "VolumeRecoveryRequest": VolumeRecoveryRequest,
+    "VolumeResizeRequest": VolumeResizeRequest,
     "RemindersRequest": RemindersRequest,
     "NoticeRequest": NoticeRequest,
     "NoticeStopRequest": NoticeStopRequest,

@@ -12,6 +12,7 @@ from tenon_control.core.nodes.models import ComputeNode, default_node_id
 from tenon_control.core.requests.models import ResourceRequest
 from tenon_control.core.policies import effective_policy, group_policy
 from tenon_control.core.features import provides
+from tenon_control.core.volumes import home_volume
 from .boundary import authenticated, staff_only, find
 from .read_models import materialize
 from .resources import available_resources
@@ -46,8 +47,9 @@ def request_options(actor, node_id=None, mode='interactive'):
     environments = ResourceRequest.objects.filter(node=node, user=actor, mode='interactive', status='running').exclude(workspace__stop_requested=True)
     now = timezone.localtime().replace(second=0, microsecond=0)
     duration = 4 if policy.unlimited else min(4, policy.interactive_hours)
+    home = home_volume(actor.pk, node.pk)
     defaults = {'node': node.pk, 'mode': mode, 'image': images.values_list('pk', flat=True).first(),
-                'volume_sizes': {'home': actor.profile.home_size_gib, 'work': 20},
+                'volume_sizes': {'home': home.size_gib if home else actor.profile.home_size_gib, 'work': 20},
                 'working_dir': '/workspace', 'resource_quantities': {}, 'resource_allocations': {}}
     if mode == 'interactive':
         defaults.update(starts_at=now, ends_at=now+timedelta(hours=duration))

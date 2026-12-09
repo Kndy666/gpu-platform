@@ -986,6 +986,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/volumes/{pk}/resize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue a home volume resize */
+        post: operations["volume_resize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/datasets": {
         parameters: {
             query?: never;
@@ -3410,6 +3427,86 @@ export interface components {
              */
             duration_hours: number;
         };
+        /** AdminVolumeData */
+        AdminVolumeData: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** User Id */
+            user_id: number;
+            /** Node Id */
+            node_id: number;
+            /** Node Name */
+            node_name: string;
+            /** Request Id */
+            request_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "home" | "work";
+            /** Size Gib */
+            size_gib: number;
+            /** Location */
+            location: string;
+            /** State */
+            state: string;
+            /** Retain Until */
+            retain_until: string | null;
+            /** Notified At */
+            notified_at: string | null;
+            /** Deletion Error */
+            deletion_error: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Pool Id */
+            pool_id: number;
+            /** Pool Name */
+            pool_name: string;
+            /** Username */
+            username: string;
+            /** Request Name */
+            request_name: string | null;
+            /** Busy */
+            busy: boolean;
+            /** Can Recover */
+            can_recover: boolean;
+            /**
+             * Can Resize
+             * @description The volume is eligible for a resize request. Admission checks the target, activity, and pool capacity.
+             */
+            can_resize: boolean;
+            /**
+             * Resize Target Gib
+             * @description Target capacity while state is resizing.
+             */
+            resize_target_gib: number | null;
+            /** @description Localized terminal error from the latest resize. */
+            resize_error: components["schemas"]["VolumeResizeError"] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** Envelope[AdminVolumeData] */
+        Envelope_AdminVolumeData_: {
+            data: components["schemas"]["AdminVolumeData"];
+        };
+        /** VolumeResizeError */
+        VolumeResizeError: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /** VolumeResizeRequest */
+        VolumeResizeRequest: {
+            /** Size Gib */
+            size_gib: number;
+        };
         /** DatasetQuery */
         DatasetQuery: {
             /**
@@ -3810,6 +3907,8 @@ export interface components {
             group?: number | null;
             /** Home Quota Gib */
             home_quota_gib?: number | null;
+            /** Home Size Gib */
+            home_size_gib?: number | null;
             /** Password */
             password?: string | null;
             /** Is Active */
@@ -3935,58 +4034,6 @@ export interface components {
              * @default 1
              */
             system_page: number;
-        };
-        /** AdminVolumeData */
-        AdminVolumeData: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** User Id */
-            user_id: number;
-            /** Node Id */
-            node_id: number;
-            /** Node Name */
-            node_name: string;
-            /** Request Id */
-            request_id: string | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "home" | "work";
-            /** Size Gib */
-            size_gib: number;
-            /** Location */
-            location: string;
-            /** State */
-            state: string;
-            /** Retain Until */
-            retain_until: string | null;
-            /** Notified At */
-            notified_at: string | null;
-            /** Deletion Error */
-            deletion_error: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Pool Id */
-            pool_id: number;
-            /** Pool Name */
-            pool_name: string;
-            /** Username */
-            username: string;
-            /** Request Name */
-            request_name: string | null;
-            /** Busy */
-            busy: boolean;
-            /** Can Recover */
-            can_recover: boolean;
-        } & {
-            [key: string]: unknown;
         };
         /** Envelope[StorageData] */
         Envelope_StorageData_: {
@@ -13861,6 +13908,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_TaskData_"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    volume_resize_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+                /** @description Required for browser sessions. Use the token from /auth/csrf or /auth/session. */
+                "X-Tenon-CSRF-Token"?: string | null;
+            };
+            path: {
+                pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VolumeResizeRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_AdminVolumeData_"];
                 };
             };
             /** @description Bad Request */

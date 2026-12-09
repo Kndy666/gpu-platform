@@ -483,6 +483,11 @@ export interface StoragePool {
   percent: number;
 }
 
+export interface VolumeResizeError {
+  code: string;
+  message: string;
+}
+
 export interface VolumeItem {
   id: string;
   user_id: number;
@@ -503,6 +508,9 @@ export interface VolumeItem {
   created_at: string;
   busy: boolean;
   can_recover?: boolean;
+  can_resize?: boolean;
+  resize_target_gib?: number | null;
+  resize_error?: VolumeResizeError | null;
 }
 
 export interface SystemVolumeItem {
@@ -932,6 +940,13 @@ export const api = {
     return apiRequest<TaskItem>(`/volumes/${id}/recover`, {
       method: "POST",
       body: { duration_hours },
+      idempotencyKey: createIdempotencyKey(),
+    });
+  },
+  resizeVolume(id: string, size_gib: number) {
+    return apiRequest<VolumeItem>(`/volumes/${id}/resize`, {
+      method: "POST",
+      body: { size_gib },
       idempotencyKey: createIdempotencyKey(),
     });
   },

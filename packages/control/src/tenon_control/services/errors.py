@@ -17,6 +17,16 @@ NODE_ERRORS = {
         en="The operation is still in progress. Check back shortly.",
         zh_hans="操作正在进行中，请稍后查看。",
     ),
+    "storage.resize_insufficient_space": LocalizedText(
+        en="The existing data does not fit in the requested volume capacity.",
+        zh_hans="现有数据超出目标存储卷的容量。",
+    ),
+    "storage.copy_failed": LocalizedText(
+        en="The volume copy failed.", zh_hans="存储卷复制失败。",
+    ),
+    "storage.capacity_unavailable": LocalizedText(
+        en="There is not enough available space for this volume.", zh_hans="可用空间不足，无法分配此存储卷。",
+    ),
     "task.unavailable": LocalizedText(
         en="The requested task is unavailable.", zh_hans="所请求的任务不可用。",
     ),
@@ -66,6 +76,14 @@ def message(code, node=None, parameters=None):
         "feature_disabled": _("This server does not offer this feature. Choose a server that supports it."),
         "node_unavailable": _("This server is unavailable. Select another server or try again later."),
         "volume_discard_pending": _("The server is checking whether this volume has backing storage."),
+        "volume_not_resizable": _("Only bound home volumes with a usable storage attachment can be resized."),
+        "volume_resize_pending": _("The home volume is being resized. Wait for resizing to finish."),
+        "volume_resize_invalid_size": _("Enter a whole number of GiB greater than zero."),
+        "volume_resize_same_size": _("Choose a capacity different from the current volume capacity."),
+        "volume_resize_in_use": _("Stop the volume's tasks and wait for cleanup and snapshots to finish before shrinking it."),
+        "volume_resize_dispatching": _("Wait for the volume's pending tasks to start or cancel them before expanding it."),
+        "volume_resize_pool_unavailable": _("The current storage pool is unavailable or its capacity report is out of date."),
+        "volume_resize_capacity_unavailable": _("There is too little available space to resize this volume."),
         "image_quota_exceeded": _("There is too little image space left. Delete unused images or ask an administrator to increase the quota."),
         "image_architecture_mismatch": _("This image cannot run on the destination server. Choose a server with a matching architecture."),
         "image_unavailable": _("This image is unavailable. Choose another image from the catalog."),

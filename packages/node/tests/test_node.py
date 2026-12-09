@@ -163,12 +163,17 @@ def engine(tmp_path):
 @pytest.mark.parametrize("wire_size,valid", [("1.25", True), ("-1", False), ("NaN", False)])
 def test_resize_validates_wire_quantity_before_invoking_storage(engine, wire_size, valid):
     received = []
-    engine.slots["storage"].resize = lambda identifier, owner, size: received.append((identifier, owner, size))
+    engine.slots["storage"].resize = lambda identifier, owner, size, **options: received.append(
+        (identifier, owner, size, options)
+    )
     command = Command(operation=Operation.STORAGE_RESIZE,
-                      payload={"volume_id": "volume", "owner": "member", "size_gib": wire_size})
+                      payload={"volume_id": "volume", "owner": "member", "size_gib": wire_size,
+                               "pool": "destination", "resize_id": "resize-a"})
     decoded = Command.model_validate(read_message(io.BytesIO(encode_message(command))))
     assert engine.handle(decoded).ok == valid
-    assert received == ([("volume", "member", Decimal("1.25"))] if valid else [])
+    assert received == (
+        [("volume", "member", Decimal("1.25"), {"pool": "destination", "resize_id": "resize-a"})] if valid else []
+    )
 
 
 def test_dispatch_owns_handoff_and_lifecycle(engine, task_spec):

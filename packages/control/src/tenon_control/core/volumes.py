@@ -1,5 +1,7 @@
 from django.utils.translation import gettext_lazy as tr
+import json
 import logging
+from typing import NoReturn
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Case, F, Q, When
@@ -16,8 +18,40 @@ from .services import ACTIVE, TERMINAL, audit
 log = logging.getLogger(__name__)
 
 DISCARD_PENDING = "volume_discard_pending"
+RESIZING = "resizing"
+RESIZE_INTENT = "control_resize"
 USES_SOURCE_VOLUME = Q(volumeallocation__isnull=True) | Q(volumeallocation__state__in=["copy_pending", "copying"])
 BUSY_REQUEST = Q(status__in=ACTIVE | {"submitted"}) | Q(workspace__cleanup_complete=False)
+
+
+def home_volume(user_id, node_id):
+    return VolumeAllocation.objects.filter(user_id=user_id, node_id=node_id, kind="home").exclude(
+        state="deleted"
+    ).first()
+
+
+def resize_problem(code) -> NoReturn:
+    from tenon_control.services.errors import message
+
+    raise ValidationError(message(code), code=code)
+
+
+def resize_intents(node_id):
+    return VolumeAllocation.objects.filter(node_id=node_id, state=RESIZING).values_list(
+        f"handoff__metadata__{RESIZE_INTENT}", flat=True,
+    )
+
+
+def resize_reserved_gib(pool):
+    return sum(intent["reserved_gib"] for intent in resize_intents(pool.node_id) if intent["pool_id"] == pool.pk)
+
+
+def volume_resize_error(volume):
+    try:
+        error = json.loads(volume.deletion_error) if volume.deletion_error else {}
+    except ValueError:
+        return None
+    return error.get("resize_error") if isinstance(error, dict) else None
 
 
 def related_requests(volume):
@@ -33,6 +67,8 @@ def related_requests(volume):
 
 
 def volume_busy(volume):
+    if volume.state == RESIZING:
+        return True
     requests = related_requests(volume)
     return (
         requests.filter(BUSY_REQUEST).exists()
@@ -45,6 +81,8 @@ def request_volume_deletion(pk, actor):
     if actor is not None and (not actor.is_staff):
         raise ValidationError(tr("Administrator permission is required."))
     volume = VolumeAllocation.objects.select_for_update().get(pk=pk)
+    if volume.state == RESIZING:
+        resize_problem("volume_resize_pending")
     if volume.state in {"deleted", "deleting"}:
         return
     if actor is None:
@@ -89,7 +127,8 @@ def collect_unbound_volumes(gateway, node):
     volumes = list(candidates)
     annotate_volume_usage(volumes)
     for candidate in volumes:
-        if candidate.busy:
+        # Keep a failed resize's original attachment and error available to the administrator.
+        if candidate.busy or volume_resize_error(candidate):
             continue
         pk, user_id = candidate.pk, candidate.user_id
         with transaction.atomic():
@@ -126,7 +165,7 @@ def collect_unbound_volumes(gateway, node):
 def lock_idle_candidate(candidates, pk, user_id):
     UserProfile.objects.select_for_update().get(user_id=user_id)
     volume = candidates.select_for_update(of=("self",)).filter(pk=pk).first()
-    return volume if volume is not None and not volume_busy(volume) else None
+    return volume if volume is not None and not volume_busy(volume) and not volume_resize_error(volume) else None
 
 
 def collect_volume_deletions(gateway, node):
@@ -167,7 +206,7 @@ def annotate_volume_usage(volumes):
             busy_requests.add((user_id, node_id, source))
     for volume in volumes:
         volume.busy = (
-            (volume.user_id, volume.node_id) in busy_users
-            if volume.kind == "home"
-            else (volume.user_id, volume.node_id, volume.request_id) in busy_requests
+            volume.state == RESIZING
+            or ((volume.user_id, volume.node_id) in busy_users if volume.kind == "home"
+                else (volume.user_id, volume.node_id, volume.request_id) in busy_requests)
         )

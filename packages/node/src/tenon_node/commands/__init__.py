@@ -530,7 +530,10 @@ class NodeEngine:
         if operation == Operation.STORAGE_PREPARE:
             return self.slot("storage").create(payload["owner"], payload["request"])
         if operation == Operation.STORAGE_RESIZE:
-            return self.slot("storage").resize(payload["volume_id"], payload["owner"], payload["size_gib"])
+            return self.slot("storage").resize(
+                payload["volume_id"], payload["owner"], payload["size_gib"],
+                pool=payload.get("pool"), resize_id=payload.get("resize_id"),
+            )
         if operation == Operation.STORAGE_DELETE:
             self.slot("storage").delete(payload["volume_id"], payload["owner"])
             return {}

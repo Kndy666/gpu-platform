@@ -4,6 +4,7 @@ from unittest.mock import patch
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.test import Client
 from django.utils import timezone
 
 from tenon_control.core.quotas.models import RegisteredResource, NodeResource, ResourceQuota
@@ -160,33 +161,64 @@ def test_work_volume_limit_applies_to_each_container(application):
     assert list(VolumeAllocation.objects.filter(user=owner, kind="work").values_list("size_gib", flat=True)) == [20, 20]
 
 
-def test_home_capacity_is_set_once_on_the_member(application):
-    from tenon_control.core.services import resize_home
-    actor, owner, _, _, _ = application
-    ResourceQuota.objects.filter(resource_id="home_storage").delete()
-    resize_home(owner, 150, actor)
-    owner.profile.refresh_from_db()
-    assert owner.profile.home_size_gib == 150
-    assert not VolumeAllocation.objects.filter(user=owner).exists()
-    with pytest.raises(ValidationError):
-        resize_home(owner, 0, actor)
-
-
-def test_home_expansion_checks_each_physical_pool_atomically(application):
-    from tenon_control.core.services import resize_home
+def test_member_home_quota_applies_only_to_new_volumes(application):
     actor, owner, _, request, pool = application
-    ResourceQuota.objects.filter(resource_id="home_storage").delete()
-    other = ComputeNode.objects.create(name="other")
+    other = ComputeNode.objects.create(name="other", state="online")
+    empty = ComputeNode.objects.create(name="empty", state="online")
     second = StoragePool.objects.create(node=other, name="data", capacity_gib=1000, free_gib=1000,
         healthy=True, observed_at=timezone.now())
-    for node, storage in [(request.node, pool), (other, second)]:
-        VolumeAllocation.objects.create(node=node, user=owner, kind="home", pool=storage, size_gib=50)
-    resize_home(owner, 150, actor)
-    assert list(VolumeAllocation.objects.filter(user=owner).values_list("size_gib", flat=True)) == [150, 150]
-    second.free_gib = 150
-    second.save(update_fields=["free_gib"])
-    with pytest.raises(ValidationError):
-        resize_home(owner, 300, actor)
-    assert list(VolumeAllocation.objects.filter(user=owner).values_list("size_gib", flat=True)) == [150, 150]
-    owner.profile.refresh_from_db()
-    assert owner.profile.home_size_gib == 150
+    StoragePool.objects.create(node=empty, name="data", capacity_gib=1000, free_gib=1000,
+        healthy=True, observed_at=timezone.now())
+    for storage, size in [(pool, 100), (second, 25)]:
+        VolumeAllocation.objects.create(
+            node=storage.node, user=owner, kind="home", state="bound", pool=storage, size_gib=size,
+        )
+        storage.reserved_gib = size
+        storage.save(update_fields=["reserved_gib"])
+    admin, member = Client(), Client()
+    admin.force_login(actor)
+    member.force_login(owner)
+    url = f"/api/v1/admin/members/{owner.pk}"
+    for field, quota in [("home_quota_gib", 200), ("home_size_gib", 40)]:
+        response = admin.patch(url, {field: quota}, content_type="application/json")
+        assert response.status_code == 200
+        assert response.json()["data"]["home_quota_gib"] == quota
+        assert dict(VolumeAllocation.objects.filter(user=owner, kind="home").values_list("node_id", "size_gib")) == {
+            request.node_id: 100, other.pk: 25,
+        }
+        pool.refresh_from_db()
+        second.refresh_from_db()
+        assert (pool.reserved_gib, second.reserved_gib) == (100, 25)
+    assert admin.patch(url, {"home_size_gib": 0}, content_type="application/json").status_code == 400
+
+    tasks = []
+    for node, expected in [(request.node, 100), (other, 25), (empty, 40)]:
+        if node != request.node:
+            for definition in RegisteredResource.objects.all():
+                NodeResource.objects.create(node=node, resource=definition, total=1000)
+        image = ImageArtifact.objects.create(
+            node=node, owner=owner, verified=True, reference=request.image.reference,
+            digest=request.image.digest, architecture=node.architecture,
+        )
+        options = member.get("/api/v1/request-options", {"node": node.pk})
+        assert options.json()["data"]["defaults"]["volume_sizes"]["home"] == expected
+        values = {"node": node.pk, "image": image.pk, "purpose": "analysis", "workspace_gib": 20}
+        if node != other:
+            values["extensions"] = {"volume_sizes": {"home": 40}}
+        response = member.post("/api/v1/tasks", values, content_type="application/json")
+        assert response.status_code == 201, response.json()
+        task = ResourceRequest.objects.get(pk=response.json()["data"]["id"])
+        assert task.status == "submitted"
+        assert task.volume_sizes["home"] == expected
+        assert int(task.resource_quantities["home_storage"]) == expected
+        tasks.append((task, expected))
+
+    assert admin.patch(url, {"home_size_gib": 60}, content_type="application/json").status_code == 200
+    for task, expected in tasks:
+        if task.node_id == empty.pk:
+            expected = 60
+        approved = approve(task.pk, actor)
+        assert approved.status in {"approved", "scheduled"}
+        assert approved.volume_sizes["home"] == expected
+        assert int(approved.resource_quantities["home_storage"]) == expected
+        assert VolumeAllocation.objects.get(node=task.node, user=owner, kind="home").size_gib == expected

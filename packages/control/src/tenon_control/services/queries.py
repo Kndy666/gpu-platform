@@ -252,7 +252,7 @@ def image_summary(query):
 
 def pool_list():
     pools = list(StoragePool.objects.filter(
-        Q(healthy=True) | Q(volumeallocation__state__in=["reserved", "bound", "deleting"])
+        Q(healthy=True) | Q(volumeallocation__state__in=["reserved", "bound", "resizing", "deleting"])
     ).select_related("node").distinct().order_by("node__name", "name"))
     for pool in pools:
         pool.available_gib = pool_available(pool)

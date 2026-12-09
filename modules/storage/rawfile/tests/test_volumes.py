@@ -25,6 +25,7 @@ class VolumeBackend:
         self.persistent_volumes = {}
         self.deleted = []
         self.copy_complete = False
+        self.delayed_deletion = set()
 
     def __call__(self, args, **kwargs):
         args = args[4:]
@@ -43,8 +44,13 @@ class VolumeBackend:
             collection[result["metadata"]["name"]] = result
         elif args[0] == "delete":
             name = args[2].split("/")[-1]
-            self.claims.pop(name)
-            self.deleted.append(name)
+            collection = self.jobs if "/jobs/" in args[2] else self.claims
+            if name in self.delayed_deletion:
+                collection[name]["metadata"]["deletionTimestamp"] = "pending"
+            else:
+                collection.pop(name)
+                if collection is self.claims:
+                    self.deleted.append(name)
         elif args[0] == "annotate":
             key, value = args[3].split("=", 1)
             self.claims[args[2]]["metadata"]["annotations"][key] = value
@@ -71,18 +77,28 @@ def test_creation_is_idempotent_and_owner_scoped(storage):
     assert len(backend.claims) == 1
 
 
-def test_shrink_publishes_new_volume_after_successful_copy(storage):
+def test_shrink_publishes_new_volume_after_successful_copy(storage, monkeypatch):
     module, backend = storage
+    module.context.options["pools"] = [
+        {"name": "source", "path": "/source", "storage_class": "source-class"},
+        {"name": "destination", "path": "/destination", "storage_class": "destination-class"},
+    ]
+    monkeypatch.setattr("tenon_storage_rawfile.module.os.statvfs", lambda path: SimpleNamespace(
+        f_blocks=200 if path == "/source" else 100, f_bavail=100 if path == "/destination" else 200, f_frsize=2**30,
+    ))
     source = module.create("owner-a", VolumeRequest(id="work-a", kind="work", mount_path="/workspace", size_gib=20))
+    assert source.metadata["storage_class"] == "source-class"
     with pytest.raises(SlotPending):
-        module.resize(source.id, source.owner, 10)
+        module.resize(source.id, source.owner, 10, pool="destination")
     assert module.get(source.id, source.owner).location == source.location
     assert backend.deleted == []
     backend.copy_complete = True
-    resized = module.resize(source.id, source.owner, 10)
+    resized = module.resize(source.id, source.owner, 10, pool="destination")
     assert resized.size_gib == 10
     assert resized.location != source.location
+    assert resized.metadata["storage_class"] == "destination-class"
     assert backend.deleted == [source.location]
+    assert backend.jobs == {}
     assert module.get(source.id, source.owner) == resized
 
 
@@ -121,7 +137,7 @@ def test_interrupted_resize_finishes_from_durable_transition(storage, monkeypatc
         return original(*args, **kwargs)
 
     monkeypatch.setattr(module, "command", interrupted)
-    with pytest.raises(ConnectionError):
+    with pytest.raises(SlotPending):
         module.resize(source.id, source.owner, 10)
     assert len(backend.claims) == 2
     assert backend.deleted == []
@@ -130,6 +146,100 @@ def test_interrupted_resize_finishes_from_durable_transition(storage, monkeypatc
     assert resized.size_gib == 10
     assert len(backend.claims) == 1
     assert "resize_transition" not in resized.metadata
+
+
+@pytest.mark.parametrize("exit_code,error", [
+    (72, "storage.resize_insufficient_space"),
+    (1, "storage.copy_failed"),
+])
+def test_failed_shrink_releases_job_and_temporary_storage(storage, exit_code, error):
+    module, backend = storage
+    request = VolumeRequest(id="home-a", kind="home", mount_path="/home/owner", size_gib=20)
+    source = module.create("owner-a", request)
+    args = (source.id, source.owner, 10)
+    with pytest.raises(SlotPending):
+        module.resize(*args, resize_id="first")
+    target_id = source.id + ":resize:10"
+    target = module.get(target_id, source.owner)
+    name, job = next(iter(backend.jobs.items()))
+    pod = {
+        "status": {"phase": "Running"}, "spec": {"volumes": [
+            {"persistentVolumeClaim": {"claimName": source.location}},
+        ]},
+    }
+    backend.pods = [pod]
+    with pytest.raises(SlotPending):
+        module.resize(*args, resize_id="first")
+    assessment = module.assess(ResourceIntent(owner=source.owner, volumes=[request]))
+    assert not assessment.feasible and assessment.reason.code == "storage.resize_pending"
+
+    job["status"] = {"failed": 1}
+    pod["status"] = {"phase": "Failed", "containerStatuses": [
+        {"name": "copy", "state": {"terminated": {"exitCode": exit_code}}},
+    ]}
+    backend.delayed_deletion.add(name)
+    with pytest.raises(SlotPending):
+        module.resize(*args, resize_id="first")
+    assert target.location in backend.claims
+
+    backend.jobs.clear()
+    backend.pods.clear()
+    backend.delayed_deletion.add(target.location)
+    restarted = Module(module.context, run=backend)
+    with pytest.raises(SlotPending):
+        restarted.resize(*args, resize_id="first")
+    assert module.path(target_id).exists()
+
+    backend.claims.pop(target.location)
+    for _ in range(2):
+        with pytest.raises(SlotError) as caught:
+            restarted.resize(*args, resize_id="first")
+        assert caught.value.message.code == error
+    assert not module.path(target_id).exists()
+    assert list(backend.claims) == [source.location]
+    assert backend.jobs == {}
+    assert restarted.get(source.id, source.owner).size_gib == 20
+    assert restarted.assess(ResourceIntent(owner=source.owner, volumes=[request])).feasible
+    with pytest.raises(SlotPending):
+        restarted.resize(*args, resize_id="second")
+    assert len(backend.jobs) == 1
+
+
+@pytest.mark.parametrize("partial_creation", [False, True])
+def test_shrink_destination_creation_failure_leaves_only_source(storage, monkeypatch, partial_creation):
+    module, backend = storage
+    request = VolumeRequest(id="home-a", kind="home", mount_path="/home/owner", size_gib=20)
+    source = module.create("owner-a", request)
+    create = module.create
+
+    def failed_create(owner, request, **options):
+        if partial_creation:
+            create(owner, request, **options)
+            module.path(request.id).unlink()
+            raise subprocess.CalledProcessError(1, "create")
+        raise SlotError("storage.capacity_unavailable")
+
+    monkeypatch.setattr(module, "create", failed_create)
+    with pytest.raises(SlotError) as caught:
+        module.resize(source.id, source.owner, 10)
+    assert caught.value.message.code == ("storage.copy_failed" if partial_creation else "storage.capacity_unavailable")
+    assert list(backend.claims) == [source.location]
+    assert backend.jobs == {}
+    assert list(module.root.glob("*.json")) == [module.path(source.id)]
+    assert module.get(source.id, source.owner) == source
+
+
+def test_expansion_patches_mounted_claim_in_place(storage):
+    module, backend = storage
+    request = VolumeRequest(id="home-a", kind="home", mount_path="/home/owner", size_gib=20)
+    source = module.create("owner-a", request)
+    backend.pods = [{"status": {"phase": "Running"}, "spec": {"volumes": [
+        {"persistentVolumeClaim": {"claimName": source.location}},
+    ]}}]
+    expanded = module.resize(source.id, source.owner, 30)
+    assert (expanded.location, expanded.size_gib) == (source.location, 30)
+    assert backend.claims[source.location]["spec"]["resources"]["requests"]["storage"] == "30Gi"
+    assert backend.jobs == {}
 
 
 def test_storage_usage_waits_for_physical_volume_cleanup(storage):

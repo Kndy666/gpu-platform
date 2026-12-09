@@ -37,6 +37,9 @@ ACTION_LABELS = {
     "policy_updated": tr("Update group quotas"),
     "recycle_settings_updated": tr("Update retention settings"),
     "home_resize": tr("Expand home volume"),
+    "volume_resize_requested": tr("Request home volume resize"),
+    "volume_resized": tr("Resize home volume"),
+    "volume_resize_failed": tr("Home volume resize failed"),
     "group_created": tr("Create group"),
     "group_updated": tr("Update group"),
     "group_deleted": tr("Delete group"),
@@ -98,6 +101,9 @@ DETAIL_LABELS = {
     "error": tr("Error"),
     "priority": tr("Priority"),
     "size_gib": tr("Capacity GiB"),
+    "target_gib": tr("Target capacity GiB"),
+    "pool_id": tr("Storage pool"),
+    "resize_id": tr("Resize request"),
     "size_bytes": tr("Size (bytes)"),
     "reference": tr("Image reference"),
     "digest": tr("Image version identifier"),
@@ -198,6 +204,11 @@ def detail_items(detail):
 
 def audit_presentation(row):
     label = ACTION_LABELS.get(row.action)
+    detail = row.detail
+    if row.action == "volume_resize_failed":
+        from .errors import execution_error
+
+        detail = {**detail, "error": execution_error(detail.get("error"))}
     if label is None and row.detail.get("_module"):
         from django.utils.translation import get_language
         from tenon_contracts.texts import LocalizedText
@@ -219,5 +230,5 @@ def audit_presentation(row):
     return {
         "label": label or tr("System event"),
         "target_label": tr("Tenon") if row.target == "tenon" else row.target,
-        "details": detail_items(row.detail),
+        "details": detail_items(detail),
     }

@@ -22,7 +22,7 @@ from tenon_control.core.retention.models import ImageArtifact, VolumeAllocation
 from tenon_control.core.services import TERMINAL, audit, available_volume_pools, reserve_volume
 from tenon_control.core.tasks.lifecycle import VOLUME_RECOVERY
 from tenon_control.core.tasks.models import Workspace
-from tenon_control.core.volumes import DISCARD_PENDING, volume_busy
+from tenon_control.core.volumes import DISCARD_PENDING, RESIZING, resize_problem, volume_busy
 from .boundary import find, staff_only
 from .errors import message
 from .resources import reserve_resources, resource_reservation_plan
@@ -32,6 +32,8 @@ INVALID_WORK_VOLUME = tr("Only retained work volumes with a usable storage attac
 
 
 def check_work_volume(volume, busy):
+    if volume.state == RESIZING:
+        resize_problem("volume_resize_pending")
     if volume.kind != "work" or volume.state != "bound" or not volume.request_id:
         raise ValidationError(INVALID_WORK_VOLUME, code="volume_not_recoverable")
     if volume.deletion_error == DISCARD_PENDING:
@@ -71,6 +73,8 @@ def recovery_inputs(volume, *, busy, lock=False):
     if lock:
         homes, images = homes.select_for_update(), images.select_for_update()
     home = homes.first()
+    if home and home.state == RESIZING:
+        resize_problem("volume_resize_pending")
     if home and (home.state not in {"reserved", "bound"} or home.deletion_error == DISCARD_PENDING):
         raise ValidationError(
             tr("The home volume is being deleted. Wait for deletion to finish."), code="recovery_home_unavailable",
