@@ -18,10 +18,14 @@ from .options import Options
 COPY_SCRIPT = """set -eu
 source=${1:-/source}
 destination=${2:-/destination}
-needed=$(du -sx --block-size=1 "$source" | cut -f1)
+if command -v mountpoint >/dev/null 2>&1 && mountpoint -q "$source"; then
+  needed=$(df -B1 --output=used "$source" | tail -n 1 | tr -d ' ')
+else
+  needed=$(du -sx --block-size=1 "$source" | cut -f1)
+fi
 available=$(df -B1 --output=avail "$destination" | tail -n 1 | tr -d ' ')
 [ "$needed" -lt "$available" ] || exit 72
-cp -a --sparse=always "$source/." "$destination/"
+cp -a --sparse=auto "$source/." "$destination/"
 sync -f "$destination"
 """
 
@@ -623,7 +627,7 @@ class Module(Storage):
                                         "command": ["/bin/sh", "-c", COPY_SCRIPT],
                                         "resources": {
                                             "requests": {"cpu": "100m", "memory": "128Mi"},
-                                            "limits": {"cpu": "1", "memory": "512Mi"},
+                                            "limits": {"cpu": "2", "memory": "2Gi"},
                                         },
                                         "volumeMounts": [
                                             {"name": "source", "mountPath": "/source", "readOnly": True},

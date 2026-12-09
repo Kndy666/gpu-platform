@@ -63,3 +63,31 @@ class WorkspaceDataCopyTests(TestCase):
             self.assertEqual(result.returncode, 72)
             self.assertEqual(data.read_bytes(), b"x" * 8192)
             self.assertEqual(list(destination.iterdir()), [])
+
+    def test_mounted_source_uses_df_used_without_walking_tree(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            source.mkdir()
+            destination = root / "destination"
+            destination.mkdir()
+            binary = root / "bin"
+            binary.mkdir()
+            (source / "file.bin").write_bytes(b"hello")
+            mp = binary / "mountpoint"
+            mp.write_text("#!/bin/sh\nexit 0\n")
+            mp.chmod(0o755)
+            du = binary / "du"
+            du.write_text("#!/bin/sh\nexit 99\n")
+            du.chmod(0o755)
+            df = binary / "df"
+            df.write_text('#!/bin/sh\ncase "$*" in *--output=used*) printf "Used\\n4096\\n";; *) printf "Avail\\n1048576\\n";; esac\n')
+            df.chmod(0o755)
+            result = subprocess.run(
+                ["/bin/sh", "-c", COPY_SCRIPT, "copy", str(source), str(destination)],
+                env={**os.environ, "PATH": str(binary) + ":" + os.environ["PATH"]},
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((destination / "file.bin").read_bytes(), b"hello")
