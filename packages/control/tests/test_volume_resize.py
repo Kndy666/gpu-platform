@@ -302,7 +302,7 @@ def test_volume_usage_endpoint_reports_live_usage_and_degrades_when_offline(home
     assert data["available"] is True
     assert data["provisioned"] is True
     assert data["used_bytes"] == used_bytes
-    assert data["recommended_min_gib"] == 235
+    assert data["recommended_min_gib"] == 225
     gateway.request.assert_called_once_with(
         case.node, Operation.STORAGE_USAGE, volume_id=str(case.home.pk), owner=str(case.owner.pk)
     )

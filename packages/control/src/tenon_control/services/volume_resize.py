@@ -112,8 +112,8 @@ def inspect_volume_usage(actor, pk, *, gateway=None):
     except (NodeCommandError, InvalidHandoff, OSError, RuntimeError, ValueError):
         return unavailable
     if usage.provisioned and usage.used_bytes is not None:
-        # Leave headroom for ext4 reserved blocks (5%) and filesystem metadata on the target volume.
-        recommended_min_gib = max(1, math.ceil((usage.used_bytes / (1024 ** 3) + 0.25) / 0.92))
+        # Leave headroom for ext4 inode tables, journal, and metadata on a -m 0 target volume.
+        recommended_min_gib = max(1, math.ceil((usage.used_bytes / (1024 ** 3) + 0.25) / 0.96))
     elif not usage.provisioned:
         recommended_min_gib = 1
     else:

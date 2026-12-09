@@ -127,7 +127,7 @@ def install(context):
             "fsType": "ext4",
             "storagePool": pool["name"],
             "thinProvision": "false",
-            "formatOptions": ["-E", "nodiscard,assume_storage_prezeroed=1"],
+            "formatOptions": ["-m", "0", "-E", "nodiscard,assume_storage_prezeroed=1"],
             "mountOptions": ["nodiscard"],
             "copyOnWrite": "false",
         }
