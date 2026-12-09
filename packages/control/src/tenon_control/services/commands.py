@@ -137,7 +137,6 @@ def save_member(actor, values, member_id=None):
     group = find(UserGroup, pk=values.get('group') or (member.profile.group_id if member.pk else UserGroup.objects.order_by('-is_default', 'pk').first().pk))
     initial = member.profile.resource_limits if member.pk else group_policy(group)
     policy = normalized_policy(values, initial)
-    policy['resources'].pop('system_storage', None)
     for key in ('username', 'first_name', 'email', 'is_active'):
         if key in values:
             setattr(member, key, values[key])

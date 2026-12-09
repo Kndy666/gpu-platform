@@ -127,7 +127,7 @@ def member_options(actor, member_id=None):
         'is_active': user.is_active if user else True, 'is_staff': user.is_staff if user else False}
     if user:
         initial.update({key: getattr(user, key) for key in ('username', 'first_name', 'email')})
-    return materialize({'initial': initial, 'resources': [row for row in resource_options() if row['has_member_quota'] and row['key'] != 'system_storage'], 'member': user,
+    return materialize({'initial': initial, 'resources': [row for row in resource_options() if row['has_member_quota']], 'member': user,
         'groups': [{'id': item.pk, 'name': item.name} for item in groups],
         'group_defaults': {str(item.pk): {**group_policy(item), 'extension_limit': item.extension_limit, 'home_size_gib': item.home_size_gib,
             'approval_mode': item.approval_mode} for item in groups}, 'can_grant_admin': actor.is_superuser})

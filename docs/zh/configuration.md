@@ -51,7 +51,7 @@ hosts:
 
 ## 配额与系统盘额度
 
-- **系统盘额度**：在用户组编辑框或 `control.groups.<group>.resources.system_storage` 设置每位用户的临时存储额度（默认跨全部服务器共 `5` GiB）。任务按整数 GiB 申请，映射为 K3s Pod 的 ephemeral-storage 请求与上限（包含容器可写层和日志），任务清理后自动释放。
+- **系统盘额度**：在用户组编辑框、成员编辑框或 `control.groups.<group>.resources.system_storage` 设置每位用户的临时存储额度（默认跨全部服务器共 `5` GiB）。新成员继承所属用户组上限，也可在成员页单独覆盖，且在勾选算力不限额时仍需保留整数 GiB 上限。任务按整数 GiB 申请，映射为 K3s Pod 的 ephemeral-storage 请求与上限（包含容器可写层和日志），任务清理后自动释放。
 - **用户组与成员配额**：在 `control.groups.<group>.resources` 中按模块资源键配置上限。`home_size_gib` 作为新成员的默认个人卷上限，已有成员保留各自独立配置。工作卷配额按单个容器计算；NVIDIA 显存支持按 1 MiB 步长以 GiB 申请；申请值填 `"max"` 时会在提交阶段按剩余配额与物理上限换算固定数值。
 
 ## 历史性能记录归档

@@ -51,7 +51,7 @@ Forward `Host`, `X-Forwarded-For`, and `X-Forwarded-Proto: https` from the exter
 
 ## Quotas and system storage
 
-- **System storage**: set the per-user ephemeral storage budget in the group editor or `control.groups.<group>.resources.system_storage` (default `5` GiB across all servers). Each task requests whole GiB, mapped to the K3s Pod ephemeral-storage request and limit (writable layer and container logs). Reservations release after task cleanup.
+- **System storage**: set the per-user ephemeral storage budget in the group editor, member editor, or `control.groups.<group>.resources.system_storage` (default `5` GiB across all servers). New members inherit their group's limit and can override it individually while keeping a required whole-GiB cap even when compute limits are unlimited. Each task requests whole GiB, mapped to the K3s Pod ephemeral-storage request and limit (writable layer and container logs). Reservations release after task cleanup.
 - **Group and member quotas**: configure slot resource keys under `control.groups.<group>.resources`. `home_size_gib` sets the default home volume limit for new members; existing members retain their own settings. Work volume quotas apply per container. NVIDIA memory requests accept GiB in 1 MiB increments. Requests specifying `"max"` resolve against remaining quota and physical capacity at submission.
 
 ## Metrics history archive

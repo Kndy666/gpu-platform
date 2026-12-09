@@ -166,8 +166,8 @@ async function saveMember() {
     const cleanResources: Record<string, number | null> = {};
     const cleanPerAlloc: Record<string, number | null> = {};
     for (const res of quotaResources.value) {
-      if (res.key === "system_storage") continue;
-      const persistsWhenUnlimited = res.accounting === "volume" || res.accounting === "image";
+      const persistsWhenUnlimited =
+        res.key === "system_storage" || res.accounting === "volume" || res.accounting === "image";
       if (!formQuota.value.unlimited || persistsWhenUnlimited) {
         const v = formQuota.value.resource_limits[res.key];
         cleanResources[res.key] = v === null || v === "" || v === undefined ? null : Number(v);

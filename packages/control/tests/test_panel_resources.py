@@ -328,3 +328,34 @@ def test_unlimited_compute_keeps_work_and_image_capacity_limits():
     task.volume_sizes["work"] = 1
     with pytest.raises(ValidationError):
         normalize_request(task)
+
+
+def test_member_system_storage_inherits_group_and_supports_individual_override():
+    from decimal import Decimal
+    from django.core.exceptions import ValidationError
+    from tenon_control.core.policies import effective_policy
+    from tenon_control.services.catalog import member_options
+    from tenon_control.services.commands import save_group, save_member
+
+    actor = get_user_model().objects.create_user("sys-admin", is_staff=True, is_superuser=True)
+    member = get_user_model().objects.create_user("sys-member")
+    node = ComputeNode.objects.create(name="main")
+    resource = RegisteredResource.objects.create(
+        key="system_storage", unit="GiB", label={"en": "System volume"}, accounting="task", integral=True,
+    )
+    NodeResource.objects.create(node=node, resource=resource, total=100)
+
+    save_group(actor, {"resource_limits": {"system_storage": 8}}, member.profile.group_id)
+    assert effective_policy(member).resources["system_storage"] == Decimal(8)
+
+    options = member_options(actor, member.pk)
+    assert any(item["key"] == "system_storage" for item in options["resources"])
+    assert Decimal(options["initial"]["resource_limits"]["system_storage"]) == Decimal(8)
+
+    save_member(actor, {"group": member.profile.group_id, "unlimited": True, "resource_limits": {"system_storage": 20}}, member.pk)
+    assert effective_policy(member).resources["system_storage"] == Decimal(20)
+
+    with pytest.raises(ValidationError):
+        save_member(actor, {"group": member.profile.group_id, "resource_limits": {"system_storage": None}}, member.pk)
+    with pytest.raises(ValidationError):
+        save_member(actor, {"group": member.profile.group_id, "resource_limits": {"system_storage": 12.5}}, member.pk)

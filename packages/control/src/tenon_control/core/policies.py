@@ -56,7 +56,7 @@ def effective_policy(user):
     stored = profile.resource_limits
     values.update({key: stored[key] for key in ('unlimited', 'concurrent_tasks', 'interactive_hours') if key in stored})
     for key in ('resources', 'per_allocation'):
-        values[key].update({name: value for name, value in stored.get(key, {}).items() if name != SYSTEM_STORAGE})
+        values[key].update(stored.get(key, {}))
     return Policy(
         unlimited=values['unlimited'], concurrent_tasks=values['concurrent_tasks'],
         interactive_hours=values['interactive_hours'], extension_limit=profile.extension_limit,
